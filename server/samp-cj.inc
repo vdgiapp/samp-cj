@@ -1,0 +1,88 @@
+
+#if defined _SAMP_CJ_INCLUDED
+    #endinput
+#endif
+#define _SAMP_CJ_INCLUDED
+
+// ============================================================
+// Component slots
+// ============================================================
+
+enum E_CJ_COMPONENT_SLOT
+{
+    CJ_COMPONENT_TORSO = 0,
+    CJ_COMPONENT_HEAD,
+    CJ_COMPONENT_LEGS,
+    CJ_COMPONENT_SHOES,
+
+    CJ_COMPONENT_TATTOO_4,
+    CJ_COMPONENT_TATTOO_5,
+    CJ_COMPONENT_TATTOO_6,
+    CJ_COMPONENT_TATTOO_7,
+    CJ_COMPONENT_TATTOO_8,
+    CJ_COMPONENT_TATTOO_9,
+    CJ_COMPONENT_TATTOO_10,
+    CJ_COMPONENT_TATTOO_11,
+    CJ_COMPONENT_TATTOO_12,
+
+    CJ_COMPONENT_NECKLACE,
+    CJ_COMPONENT_WATCH,
+    CJ_COMPONENT_GLASSES,
+    CJ_COMPONENT_HAT,
+    CJ_COMPONENT_EXTRA,
+
+    CJ_COMPONENT_COUNT
+};
+
+// ============================================================
+// Appearance natives
+// ============================================================
+
+// Equip a component using GTA SA texture/model names.
+native CJ_SetComponent(playerid, E_CJ_COMPONENT_SLOT:slot, const texture[], const model[]);
+
+// Clear one component.
+native CJ_ClearComponent(playerid, E_CJ_COMPONENT_SLOT:slot);
+
+// Get the currently stored component.
+// Returns 1 if equipped, otherwise 0.
+native CJ_GetComponent(playerid, E_CJ_COMPONENT_SLOT:slot, texture[], textureSize, model[], modelSize);
+
+// Check whether a component is equipped.
+native CJ_IsComponentEquipped(playerid, E_CJ_COMPONENT_SLOT:slot);
+
+// Clear all appearance components.
+native CJ_ResetAppearance(playerid);
+
+// ============================================================
+// Body natives
+// Fat and muscle values: 0 - 1000
+// ============================================================
+
+native CJ_SetBody(playerid, fat, muscle);
+native CJ_SetFat(playerid, fat);
+native CJ_SetMuscle(playerid, muscle);
+
+native CJ_GetBody(playerid, &fat, &muscle);
+native CJ_ResetBody(playerid);
+
+// ============================================================
+// Character natives
+// ============================================================
+
+// Reset appearance and body state.
+native CJ_ResetCharacter(playerid);
+
+// Get current state revision.
+native CJ_GetRevision(playerid);
+
+// Request a full state refresh for this player.
+native CJ_RefreshPlayer(playerid);
+
+// ============================================================
+// Callbacks
+// ============================================================
+
+forward OnCJAppearanceChanged(playerid, E_CJ_COMPONENT_SLOT:slot);
+forward OnCJBodyChanged(playerid, fat, muscle);
+forward OnCJCharacterReset(playerid);
