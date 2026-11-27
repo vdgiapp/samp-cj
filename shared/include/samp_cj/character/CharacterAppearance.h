@@ -1,8 +1,85 @@
+
 #pragma once
+
+#include <array>
 #include <cstdint>
-namespace samp_cj::character {
-struct CharacterAppearance {
-    std::int16_t torso = -1, legs = -1, shoes = -1;
-    std::int16_t hairstyle = -1, facialHair = -1, hat = -1, glasses = -1;
-};
+#include <string>
+#include <utility>
+
+namespace samp_cj::character
+{
+
+    enum class ComponentSlot : std::uint8_t
+    {
+        Torso = 0,
+        Head = 1,
+        Legs = 2,
+        Shoes = 3,
+
+        Tattoo4 = 4,
+        Tattoo5 = 5,
+        Tattoo6 = 6,
+        Tattoo7 = 7,
+        Tattoo8 = 8,
+        Tattoo9 = 9,
+        Tattoo10 = 10,
+        Tattoo11 = 11,
+        Tattoo12 = 12,
+
+        Necklace = 13,
+        Watch = 14,
+        Glasses = 15,
+        Hat = 16,
+        Extra = 17,
+
+        Count = 18
+    };
+
+    constexpr std::size_t kComponentCount = static_cast<std::size_t>(ComponentSlot::Count);
+
+    struct ComponentItem
+    {
+        std::string textureName;
+        std::string modelName;
+
+        bool IsEquipped() const
+        {
+            return !textureName.empty() && !modelName.empty();
+        }
+
+        void Clear()
+        {
+            textureName.clear();
+            modelName.clear();
+        }
+
+        void Set(std::string texture, std::string model)
+        {
+            textureName = std::move(texture);
+            modelName = std::move(model);
+        }
+    };
+
+    struct CharacterAppearance
+    {
+        std::array<ComponentItem, kComponentCount> components{};
+
+        ComponentItem &Get(ComponentSlot slot)
+        {
+            return components[static_cast<std::size_t>(slot)];
+        }
+
+        const ComponentItem &Get(ComponentSlot slot) const
+        {
+            return components[static_cast<std::size_t>(slot)];
+        }
+
+        void ClearAll()
+        {
+            for (ComponentItem &item : components)
+            {
+                item.Clear();
+            }
+        }
+    };
 }

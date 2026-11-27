@@ -1,27 +1,15 @@
-#include <plugin.h>
-#include <CMessages.h>
 
-using namespace plugin;
+#include <plugin.h>
+
+#include "Character/ClientCharacterState.h"
 
 struct Main
 {
-    size_t m_frame = 0;
+    samp_cj::client::ClientCharacterState m_localState{};
 
     Main()
     {
-        Events::gameProcessEvent += [this]
-        {
-            OnGameProcess();
-        };
+        // Client initialization.
     }
-
-    void OnGameProcess()
-    {
-        m_frame++;
-
-        static char msg[255];
-        sprintf_s(msg, "Hello from '%s' plugin! Frame %zu", TARGET_NAME, m_frame);
-
-        CMessages::AddMessageJumpQ(msg, 500, 0);
-    }
-} gInstance;
+};
+Main gInstance;

@@ -15,8 +15,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "ON",
-        "SAMP_CJ_BUILD_OMP": "OFF",
-        "SAMP_CJ_MINGW32_BIN": "C:/msys64/mingw32/bin"
+        "SAMP_CJ_BUILD_OMP": "OFF"
       }
     },
     {
@@ -28,8 +27,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
-        "SAMP_CJ_BUILD_OMP": "ON",
-        "SAMP_CJ_MINGW32_BIN": "C:/msys64/mingw32/bin"
+        "SAMP_CJ_BUILD_OMP": "ON"
       }
     },
     {
@@ -107,35 +105,35 @@
   ],
   "buildPresets": [
     {
-      "name": "build-windows-x86-legacy",
+      "name": "win-x86-legacy",
       "configurePreset": "windows-x86-legacy"
     },
     {
-      "name": "build-windows-x86-omp",
+      "name": "win-x86-omp",
       "configurePreset": "windows-x86-omp"
     },
     {
-      "name": "build-windows-x64-legacy",
+      "name": "win-x64-legacy",
       "configurePreset": "windows-x64-legacy"
     },
     {
-      "name": "build-windows-x64-omp",
+      "name": "win-x64-omp",
       "configurePreset": "windows-x64-omp"
     },
     {
-      "name": "build-linux-x86-legacy",
+      "name": "linux-x86-legacy",
       "configurePreset": "linux-x86-legacy"
     },
     {
-      "name": "build-linux-x86-omp",
+      "name": "linux-x86-omp",
       "configurePreset": "linux-x86-omp"
     },
     {
-      "name": "build-linux-x64-legacy",
+      "name": "linux-x64-legacy",
       "configurePreset": "linux-x64-legacy"
     },
     {
-      "name": "build-linux-x64-omp",
+      "name": "linux-x64-omp",
       "configurePreset": "linux-x64-omp"
     }
   ]

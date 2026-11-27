@@ -43,3 +43,15 @@ if(SAMP_CJ_BUILD_OMP)
 endif()
 
 message(STATUS "samp-cj server target: ${SAMP_CJ_PLATFORM}-${SAMP_CJ_ARCH}")
+
+# Tests
+
+option(SAMP_CJ_BUILD_TESTS "Build serialization tests" OFF)
+if(SAMP_CJ_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+    add_test(
+        NAME serialization_test
+        COMMAND serialization_test
+    )
+endif()

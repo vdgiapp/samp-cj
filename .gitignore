@@ -1,4 +1,5 @@
 build/
+build-tests/
 client/asi/bin/
 client/asi/obj/
 
