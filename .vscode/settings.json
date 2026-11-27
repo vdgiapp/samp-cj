@@ -1,0 +1,75 @@
+{
+    "terminal.integrated.profiles.windows":
+    {
+        "MSYS2 UCRT64":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/c",
+                "C:\\msys64\\msys2_shell.cmd -defterm -here -no-start -ucrt64"
+            ]
+        },
+        "MSYS2 MINGW64":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/c",
+                "C:\\msys64\\msys2_shell.cmd -defterm -here -no-start -mingw64"
+            ]
+        },
+        "MSYS2 CLANG64":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/c",
+                "C:\\msys64\\msys2_shell.cmd -defterm -here -no-start -clang64"
+            ]
+        },
+        "MSYS2 MSYS":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/c",
+                "C:\\msys64\\msys2_shell.cmd -defterm -here -no-start -msys"
+            ]
+        },
+        "VS Build Tools x64 (CMD)":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/k",
+                "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat"
+            ],
+            "icon": "terminal-cmd"
+        },
+        "VS Build Tools x86 (CMD)":
+        {
+            "path": "cmd.exe",
+            "args": [
+                "/k",
+                "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars32.bat"
+            ],
+            "icon": "terminal-cmd"
+        },
+        "VS Build Tools x64 (PowerShell)":
+        {
+            "path": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\Common7\\Tools\\Launch-VsDevShell.ps1' -Arch amd64 -HostArch amd64"
+            ],
+            "icon": "terminal-powershell"
+        },
+        "VS Build Tools x86 (PowerShell)":
+        {
+            "path": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& 'C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\Common7\\Tools\\Launch-VsDevShell.ps1' -Arch x86 -HostArch amd64"
+            ],
+            "icon": "terminal-powershell"
+        }
+    }
+}

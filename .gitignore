@@ -1,0 +1,5 @@
+build/
+client/asi/bin/
+client/asi/obj/
+
+!.vscode/settings.json
