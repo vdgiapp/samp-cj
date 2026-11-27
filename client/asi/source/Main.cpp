@@ -60,25 +60,29 @@ namespace samp_cj::client
     private:
         void OnProcessScripts()
         {
-            OutputDebugStringA("[samp-cj] processScriptsEvent CALLED\n");
             ++m_processScriptsCount;
             ++m_probeCounter;
 
-            // Probe approximately once every 60 script events.
-            if (m_probeCounter < 300)
-                return;
-
-            m_probeCounter = 0;
-
+            // Chưa tìm thấy SA-MP: kiểm tra mỗi 30 callback.
             if (!m_moduleDetected)
             {
+                if (m_probeCounter < 30)
+                    return;
+
+                m_probeCounter = 0;
                 ScanSampModules();
                 return;
             }
 
+            // Đã tìm thấy DLL nhưng Adapter chưa khởi tạo được.
             if (!m_adapterInitialized)
                 return;
 
+            // Adapter đã sẵn sàng: kiểm tra connection mỗi 15 callback.
+            if (m_probeCounter < 15)
+                return;
+
+            m_probeCounter = 0;
             ProbeSampConnection();
         }
 
