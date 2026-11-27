@@ -1,11 +1,12 @@
 
 #define _WIN32_WINNT 0x0601
 
-#include <Windows.h>
-#include <TlHelp32.h>
-
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+
+#include <Windows.h>
+#include <TlHelp32.h>
 
 #include <plugin.h>
 
@@ -27,7 +28,9 @@ namespace samp_cj::client
     public:
         Main()
         {
-            ClientDebugLog::Write("ASI LOADED");
+            ClientDebugLog::Write(
+                "ASI LOADED | PID=%lu",
+                GetCurrentProcessId());
 
             ClientDebugLog::Write(
                 "GTA version ID: %u",
@@ -56,11 +59,35 @@ namespace samp_cj::client
         bool m_netGameDetected = false;
         bool m_playerPoolDetected = false;
         bool m_localPlayerDetected = false;
+        bool m_localPedDebugLogged = false;
+        bool m_remotePedDebugLogged = false;
+
+        std::uint32_t m_remotePedDebugCounter = 0;
+        std::uint32_t m_bodyStatsMonitorCounter = 0;
+
+        bool m_localBodyStatsLogged = false;
+        bool m_remoteBodyStatsLogged = false;
+
+        bool m_f9WasDown = false;
+        bool m_f10WasDown = false;
+
+        float m_lastLocalFat = 0.0f;
+        float m_lastLocalMuscle = 0.0f;
+
+        float m_lastRemoteFat = 0.0f;
+        float m_lastRemoteMuscle = 0.0f;
 
     private:
+        // ---------------------------------------------------------
+        // Process callback
+        // ---------------------------------------------------------
+
         void OnProcessScripts()
         {
             ++m_processScriptsCount;
+
+            HandleDebugHotkeys();
+
             ++m_probeCounter;
 
             // Chưa tìm thấy SA-MP: kiểm tra mỗi 30 callback.
@@ -85,6 +112,460 @@ namespace samp_cj::client
             m_probeCounter = 0;
             ProbeSampConnection();
         }
+
+        // ---------------------------------------------------------
+        // Memory helpers
+        // ---------------------------------------------------------
+
+        static bool IsMemoryRangeAccessible(
+            const void *address,
+            std::size_t size,
+            bool writable)
+        {
+            if (!address || size == 0)
+                return false;
+
+            const std::uintptr_t start =
+                reinterpret_cast<std::uintptr_t>(address);
+
+            if (start > UINTPTR_MAX - size)
+                return false;
+
+            std::uintptr_t cursor = start;
+            std::size_t remaining = size;
+
+            while (remaining > 0)
+            {
+                MEMORY_BASIC_INFORMATION mbi{};
+
+                if (VirtualQuery(
+                        reinterpret_cast<const void *>(cursor),
+                        &mbi,
+                        sizeof(mbi)) != sizeof(mbi))
+                {
+                    return false;
+                }
+
+                if (mbi.State != MEM_COMMIT)
+                    return false;
+
+                if ((mbi.Protect & PAGE_GUARD) != 0 ||
+                    (mbi.Protect & PAGE_NOACCESS) != 0)
+                {
+                    return false;
+                }
+
+                const DWORD protection = mbi.Protect & 0xFF;
+
+                bool allowed = false;
+
+                if (writable)
+                {
+                    allowed =
+                        protection == PAGE_READWRITE ||
+                        protection == PAGE_WRITECOPY ||
+                        protection == PAGE_EXECUTE_READWRITE ||
+                        protection == PAGE_EXECUTE_WRITECOPY;
+                }
+                else
+                {
+                    allowed =
+                        protection == PAGE_READONLY ||
+                        protection == PAGE_READWRITE ||
+                        protection == PAGE_WRITECOPY ||
+                        protection == PAGE_EXECUTE_READ ||
+                        protection == PAGE_EXECUTE_READWRITE ||
+                        protection == PAGE_EXECUTE_WRITECOPY;
+                }
+
+                if (!allowed)
+                    return false;
+
+                const std::uintptr_t regionStart =
+                    reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
+
+                if (mbi.RegionSize > UINTPTR_MAX - regionStart)
+                    return false;
+
+                const std::uintptr_t regionEnd =
+                    regionStart + mbi.RegionSize;
+
+                if (cursor < regionStart || cursor >= regionEnd)
+                    return false;
+
+                const std::size_t available =
+                    static_cast<std::size_t>(regionEnd - cursor);
+
+                if (available >= remaining)
+                    return true;
+
+                remaining -= available;
+                cursor += available;
+            }
+
+            return true;
+        }
+
+        static bool TryReadPointer(
+            const void *address,
+            void *&result)
+        {
+            result = nullptr;
+
+            if (!IsMemoryRangeAccessible(
+                    address,
+                    sizeof(void *),
+                    false))
+            {
+                return false;
+            }
+
+            std::memcpy(
+                &result,
+                address,
+                sizeof(void *));
+
+            return true;
+        }
+
+        // ---------------------------------------------------------
+        // Local CJ clothes descriptor
+        // ---------------------------------------------------------
+
+        void *GetLocalCJClothesDesc()
+        {
+            // Adapter đã kiểm tra model ID == 0.
+            void *gamePed = m_sampApi.GetLocalCJPed();
+
+            if (!gamePed)
+                return nullptr;
+
+            // GTA CPed + 0x480 -> CPlayerData*
+            auto *pedDataAddress =
+                static_cast<std::uint8_t *>(gamePed) + 0x480;
+
+            void *playerData = nullptr;
+
+            if (!TryReadPointer(
+                    pedDataAddress,
+                    playerData))
+            {
+                return nullptr;
+            }
+
+            if (!playerData)
+                return nullptr;
+
+            // CPlayerData + 0x04 -> CPedClothesDesc*
+            auto *descAddress =
+                static_cast<std::uint8_t *>(playerData) + 0x04;
+
+            void *clothesDesc = nullptr;
+
+            if (!TryReadPointer(
+                    descAddress,
+                    clothesDesc))
+            {
+                return nullptr;
+            }
+
+            if (!clothesDesc)
+                return nullptr;
+
+            // Descriptor phải đọc được ít nhất đến offset 0x74.
+            if (!IsMemoryRangeAccessible(
+                    clothesDesc,
+                    0x78,
+                    false))
+            {
+                return nullptr;
+            }
+
+            return clothesDesc;
+        }
+
+        bool TryReadLocalBodyStats(
+            void *clothesDesc,
+            float &fat,
+            float &muscle)
+        {
+            fat = 0.0f;
+            muscle = 0.0f;
+
+            if (!clothesDesc)
+                return false;
+
+            auto *data =
+                static_cast<std::uint8_t *>(clothesDesc);
+
+            const void *fatAddress = data + 0x70;
+            const void *muscleAddress = data + 0x74;
+
+            if (!IsMemoryRangeAccessible(
+                    fatAddress,
+                    sizeof(float),
+                    false))
+            {
+                return false;
+            }
+
+            if (!IsMemoryRangeAccessible(
+                    muscleAddress,
+                    sizeof(float),
+                    false))
+            {
+                return false;
+            }
+
+            std::memcpy(
+                &fat,
+                fatAddress,
+                sizeof(float));
+
+            std::memcpy(
+                &muscle,
+                muscleAddress,
+                sizeof(float));
+
+            if (!std::isfinite(fat) ||
+                !std::isfinite(muscle))
+            {
+                return false;
+            }
+
+            return fat >= 0.0f &&
+                   fat <= 1000.0f &&
+                   muscle >= 0.0f &&
+                   muscle <= 1000.0f;
+        }
+
+        bool TryWriteLocalBodyStats(
+            void *clothesDesc,
+            float fat,
+            float muscle)
+        {
+            if (!clothesDesc)
+                return false;
+
+            if (!std::isfinite(fat) ||
+                !std::isfinite(muscle))
+            {
+                return false;
+            }
+
+            if (fat < 0.0f || fat > 1000.0f ||
+                muscle < 0.0f || muscle > 1000.0f)
+            {
+                return false;
+            }
+
+            auto *data =
+                static_cast<std::uint8_t *>(clothesDesc);
+
+            void *fatAddress = data + 0x70;
+            void *muscleAddress = data + 0x74;
+
+            if (!IsMemoryRangeAccessible(
+                    fatAddress,
+                    sizeof(float),
+                    true))
+            {
+                return false;
+            }
+
+            if (!IsMemoryRangeAccessible(
+                    muscleAddress,
+                    sizeof(float),
+                    true))
+            {
+                return false;
+            }
+
+            std::memcpy(
+                fatAddress,
+                &fat,
+                sizeof(float));
+
+            std::memcpy(
+                muscleAddress,
+                &muscle,
+                sizeof(float));
+
+            return true;
+        }
+
+        // ---------------------------------------------------------
+        // Debug hotkeys
+        // ---------------------------------------------------------
+
+        void HandleDebugHotkeys()
+        {
+            const bool f9Down =
+                (GetAsyncKeyState(VK_F9) & 0x8000) != 0;
+
+            const bool f10Down =
+                (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
+
+            if (m_adapterInitialized)
+            {
+                if (f9Down && !m_f9WasDown)
+                    ToggleLocalBodyStat(true);
+
+                if (f10Down && !m_f10WasDown)
+                    ToggleLocalBodyStat(false);
+            }
+
+            m_f9WasDown = f9Down;
+            m_f10WasDown = f10Down;
+        }
+
+        void ToggleLocalBodyStat(bool toggleFat)
+        {
+            void *clothesDesc = GetLocalCJClothesDesc();
+
+            if (!clothesDesc)
+            {
+                ClientDebugLog::Write(
+                    "DEBUG HOTKEY FAILED | key=%s | local CJ descriptor unavailable",
+                    toggleFat ? "F9" : "F10");
+
+                return;
+            }
+
+            float fat = 0.0f;
+            float muscle = 0.0f;
+
+            if (!TryReadLocalBodyStats(
+                    clothesDesc,
+                    fat,
+                    muscle))
+            {
+                ClientDebugLog::Write(
+                    "DEBUG HOTKEY FAILED | key=%s | cannot read body stats",
+                    toggleFat ? "F9" : "F10");
+
+                return;
+            }
+
+            if (toggleFat)
+                fat = fat >= 500.0f ? 0.0f : 1000.0f;
+            else
+                muscle = muscle >= 500.0f ? 0.0f : 1000.0f;
+
+            if (!TryWriteLocalBodyStats(
+                    clothesDesc,
+                    fat,
+                    muscle))
+            {
+                ClientDebugLog::Write(
+                    "DEBUG HOTKEY FAILED | key=%s | descriptor write failed",
+                    toggleFat ? "F9" : "F10");
+
+                return;
+            }
+
+            // Monitor sẽ ghi nhận thay đổi ở lần kiểm tra tiếp theo.
+            m_localBodyStatsLogged = false;
+
+            ClientDebugLog::Write(
+                "DEBUG HOTKEY APPLIED | PID=%lu key=%s fat=%.2f muscle=%.2f",
+                GetCurrentProcessId(),
+                toggleFat ? "F9" : "F10",
+                fat,
+                muscle);
+        }
+
+        // ---------------------------------------------------------
+        // Body stats monitor
+        // ---------------------------------------------------------
+
+        void MonitorBodyStats()
+        {
+            constexpr float kEpsilon = 0.01f;
+
+            // Local ped
+            float localFat = 0.0f;
+            float localMuscle = 0.0f;
+
+            if (m_sampApi.TryReadLocalBodyStats(
+                    localFat,
+                    localMuscle))
+            {
+                const bool changed =
+                    !m_localBodyStatsLogged ||
+                    std::fabs(localFat - m_lastLocalFat) > kEpsilon ||
+                    std::fabs(localMuscle - m_lastLocalMuscle) > kEpsilon;
+
+                if (changed)
+                {
+                    ClientDebugLog::Write(
+                        "LOCAL BODY STATS | PID=%lu fat=%.2f muscle=%.2f",
+                        GetCurrentProcessId(),
+                        localFat,
+                        localMuscle);
+
+                    m_lastLocalFat = localFat;
+                    m_lastLocalMuscle = localMuscle;
+                    m_localBodyStatsLogged = true;
+                }
+            }
+            else
+            {
+                m_localBodyStatsLogged = false;
+            }
+
+            // Resolve the other player ID
+            std::uint16_t localPlayerId = 0;
+
+            if (!m_sampApi.GetLocalPlayerId(localPlayerId))
+                return;
+
+            std::uint16_t remotePlayerId = 0;
+
+            if (localPlayerId == 0)
+                remotePlayerId = 1;
+            else if (localPlayerId == 1)
+                remotePlayerId = 0;
+            else
+                return;
+
+            // Remote ped
+            float remoteFat = 0.0f;
+            float remoteMuscle = 0.0f;
+
+            if (m_sampApi.TryReadRemoteBodyStats(
+                    remotePlayerId,
+                    remoteFat,
+                    remoteMuscle))
+            {
+                const bool changed =
+                    !m_remoteBodyStatsLogged ||
+                    std::fabs(remoteFat - m_lastRemoteFat) > kEpsilon ||
+                    std::fabs(remoteMuscle - m_lastRemoteMuscle) > kEpsilon;
+
+                if (changed)
+                {
+                    ClientDebugLog::Write(
+                        "REMOTE BODY STATS | PID=%lu playerId=%u fat=%.2f muscle=%.2f",
+                        GetCurrentProcessId(),
+                        remotePlayerId,
+                        remoteFat,
+                        remoteMuscle);
+
+                    m_lastRemoteFat = remoteFat;
+                    m_lastRemoteMuscle = remoteMuscle;
+                    m_remoteBodyStatsLogged = true;
+                }
+            }
+            else
+            {
+                m_remoteBodyStatsLogged = false;
+            }
+        }
+
+        // ---------------------------------------------------------
+        // SA-MP module detection
+        // ---------------------------------------------------------
 
         void ScanSampModules()
         {
@@ -153,6 +634,10 @@ namespace samp_cj::client
                 "SA-MP module base: %p",
                 m_sampModule.module);
         }
+
+        // ---------------------------------------------------------
+        // SA-MP connection probe
+        // ---------------------------------------------------------
 
         void ProbeSampConnection()
         {
@@ -230,7 +715,17 @@ namespace samp_cj::client
                 ClientDebugLog::Write(
                     "SA-MP CONNECTION SUCCESS");
             }
+
+            if (++m_bodyStatsMonitorCounter >= 8)
+            {
+                m_bodyStatsMonitorCounter = 0;
+                MonitorBodyStats();
+            }
         }
+
+        // ---------------------------------------------------------
+        // Module enumeration
+        // ---------------------------------------------------------
 
         static bool FindSampModule(SampModuleInfo &result)
         {
@@ -243,6 +738,7 @@ namespace samp_cj::client
                 ClientDebugLog::Write(
                     "CreateToolhelp32Snapshot failed: %lu",
                     GetLastError());
+
                 return false;
             }
 
@@ -251,7 +747,8 @@ namespace samp_cj::client
 
             bool found = false;
 
-            ClientDebugLog::Write("========== MODULE SCAN ==========");
+            ClientDebugLog::Write(
+                "========== MODULE SCAN ==========");
 
             if (Module32First(snapshot, &entry))
             {
@@ -266,7 +763,10 @@ namespace samp_cj::client
                     {
                         char modulePath[MAX_PATH]{};
 
-                        if (GetModuleFileNameA(module, modulePath, MAX_PATH))
+                        if (GetModuleFileNameA(
+                                module,
+                                modulePath,
+                                MAX_PATH))
                         {
                             ClientDebugLog::Write(
                                 "[samp-cj] Loaded samp.dll path: %s",
@@ -283,7 +783,8 @@ namespace samp_cj::client
                         module,
                         info.timeDateStamp,
                         info.sizeOfImage,
-                        SampVersionDetector::GetVersionName(info.version));
+                        SampVersionDetector::GetVersionName(
+                            info.version));
 
                     if (info.version == SampVersion::Unknown)
                         continue;
@@ -308,7 +809,8 @@ namespace samp_cj::client
                     GetLastError());
             }
 
-            ClientDebugLog::Write("========== END MODULE SCAN ==========");
+            ClientDebugLog::Write(
+                "========== END MODULE SCAN ==========");
 
             CloseHandle(snapshot);
 

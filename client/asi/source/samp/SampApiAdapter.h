@@ -1,9 +1,10 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstring>
-#include <Windows.h>
 #include <cstdint>
+#include <Windows.h>
 
 #include "ClientDebugLog.h"
 #include "ClientPedMemory.h"
@@ -210,7 +211,6 @@ namespace samp_cj::client
             return GetPedClothesDesc(ped);
         }
 
-        
         void DebugPedClothesDesc(const char *label, const void *ped) const
         {
             if (!ped)
@@ -284,6 +284,259 @@ namespace samp_cj::client
                 muscle);
         }
 
+        bool DebugLocalPed() const
+        {
+            void *localPlayer = GetLocalPlayer();
+
+            if (!localPlayer)
+                return false;
+
+            void *sampPed = ReadPedPointer(
+                localPlayer,
+                m_offsets.localPed);
+
+            if (!sampPed)
+                return false;
+
+            void *gamePed = ReadPedPointer(
+                sampPed,
+                m_offsets.gamePed);
+
+            if (!gamePed)
+                return false;
+
+            constexpr std::uintptr_t kModelIndexOffset = 0x22;
+
+            const auto *modelAddress =
+                static_cast<const std::uint8_t *>(gamePed) +
+                kModelIndexOffset;
+
+            if (!IsMemoryReadable(
+                    modelAddress,
+                    sizeof(std::uint16_t)))
+            {
+                return false;
+            }
+
+            std::uint16_t modelIndex = 0;
+
+            std::memcpy(
+                &modelIndex,
+                modelAddress,
+                sizeof(modelIndex));
+
+            ClientDebugLog::Write(
+                "LOCAL PED FOUND: localPlayer=%p sampPed=%p gamePed=%p modelId=%u isCJ=%u",
+                localPlayer,
+                sampPed,
+                gamePed,
+                modelIndex,
+                modelIndex == 0);
+
+            return true;
+        }
+
+        bool DebugRemotePed(std::uint16_t playerId) const
+        {
+            void *sampPed = GetRemoteSampPed(playerId);
+
+            if (!sampPed)
+            {
+                ClientDebugLog::Write(
+                    "REMOTE PED NOT FOUND: playerId=%u sampPed=null",
+                    playerId);
+                return false;
+            }
+
+            void *gamePed = GetRemoteGamePed(playerId);
+
+            if (!gamePed)
+            {
+                ClientDebugLog::Write(
+                    "REMOTE GAME PED NOT FOUND: playerId=%u sampPed=%p",
+                    playerId,
+                    sampPed);
+                return false;
+            }
+
+            constexpr std::uintptr_t kModelIndexOffset = 0x22;
+
+            const auto *modelAddress =
+                static_cast<const std::uint8_t *>(gamePed) +
+                kModelIndexOffset;
+
+            if (!IsMemoryReadable(
+                    modelAddress,
+                    sizeof(std::uint16_t)))
+            {
+                return false;
+            }
+
+            std::uint16_t modelId = 0;
+
+            std::memcpy(
+                &modelId,
+                modelAddress,
+                sizeof(modelId));
+
+            ClientDebugLog::Write(
+                "REMOTE PED FOUND: playerId=%u sampPed=%p gamePed=%p modelId=%u isCJ=%u",
+                playerId,
+                sampPed,
+                gamePed,
+                modelId,
+                modelId == 0);
+
+            return true;
+        }
+
+        bool GetLocalPlayerId(std::uint16_t &playerId) const
+        {
+            void *playerPool = GetPlayerPool();
+
+            if (!playerPool)
+                return false;
+
+            const auto *address =
+                static_cast<const std::uint8_t *>(playerPool) +
+                m_offsets.localPlayerId;
+
+            if (!IsMemoryReadable(address, sizeof(playerId)))
+                return false;
+
+            std::uint16_t result = 0;
+
+            std::memcpy(&result, address, sizeof(result));
+
+            if (result >= 1004)
+                return false;
+
+            playerId = result;
+            return true;
+        }
+
+        bool DebugOtherPlayerPed() const
+        {
+            std::uint16_t localPlayerId = 0;
+
+            if (!GetLocalPlayerId(localPlayerId))
+            {
+                ClientDebugLog::Write(
+                    "LOCAL PLAYER ID NOT AVAILABLE");
+                return false;
+            }
+
+            std::uint16_t remotePlayerId = 0;
+
+            if (localPlayerId == 0)
+            {
+                remotePlayerId = 1;
+            }
+            else if (localPlayerId == 1)
+            {
+                remotePlayerId = 0;
+            }
+            else
+            {
+                ClientDebugLog::Write(
+                    "LOCAL PLAYER ID=%u, not part of two-client test",
+                    localPlayerId);
+                return false;
+            }
+
+            ClientDebugLog::Write(
+                "PLAYER ID MAP: local=%u remote=%u",
+                localPlayerId,
+                remotePlayerId);
+
+            if (!DebugRemotePed(remotePlayerId))
+                return false;
+
+            return DebugRemoteCJPedClothesDesc(remotePlayerId);
+        }
+
+        bool DebugRemoteCJPedClothesDesc(std::uint16_t playerId) const
+        {
+            void *ped = GetRemoteCJPed(playerId);
+
+            if (!ped)
+            {
+                ClientDebugLog::Write(
+                    "REMOTE CJ PED NOT FOUND: playerId=%u",
+                    playerId);
+                return false;
+            }
+
+            const void *desc = GetRemoteCJPedClothesDesc(playerId);
+
+            if (!desc)
+            {
+                ClientDebugLog::Write(
+                    "REMOTE CLOTHES DESC NOT FOUND: playerId=%u ped=%p",
+                    playerId,
+                    ped);
+                return false;
+            }
+
+            constexpr std::uintptr_t kFatOffset = 0x70;
+            constexpr std::uintptr_t kMuscleOffset = 0x74;
+            constexpr std::size_t kDescriptorSize = 0x78;
+
+            if (!IsMemoryReadable(desc, kDescriptorSize))
+            {
+                ClientDebugLog::Write(
+                    "REMOTE CLOTHES DESC UNREADABLE: playerId=%u desc=%p",
+                    playerId,
+                    desc);
+                return false;
+            }
+
+            const auto *data = static_cast<const std::uint8_t *>(desc);
+
+            float fat = 0.0f;
+            float muscle = 0.0f;
+
+            std::memcpy(&fat, data + kFatOffset, sizeof(fat));
+            std::memcpy(&muscle, data + kMuscleOffset, sizeof(muscle));
+
+            if (!(fat >= 0.0f && fat <= 1000.0f &&
+                  muscle >= 0.0f && muscle <= 1000.0f))
+            {
+                ClientDebugLog::Write(
+                    "REMOTE CLOTHES DESC INVALID: playerId=%u fat=%f muscle=%f",
+                    playerId,
+                    fat,
+                    muscle);
+                return false;
+            }
+
+            ClientDebugLog::Write(
+                "REMOTE CLOTHES DESC FOUND: playerId=%u ped=%p desc=%p fat=%.2f muscle=%.2f",
+                playerId,
+                ped,
+                desc,
+                fat,
+                muscle);
+
+            return true;
+        }
+
+        bool TryReadLocalBodyStats(float &fat, float &muscle) const
+        {
+            return TryReadBodyStats(GetLocalCJPedClothesDesc(), fat, muscle);
+        }
+
+        bool TryReadRemoteBodyStats(
+            std::uint16_t playerId,
+            float &fat,
+            float &muscle) const
+        {
+            return TryReadBodyStats(
+                GetRemoteCJPedClothesDesc(playerId),
+                fat,
+                muscle);
+        }
+
     private:
         HMODULE m_module = nullptr;
 
@@ -293,21 +546,30 @@ namespace samp_cj::client
 
         bool m_initialized = false;
 
-        static void *ReadPedPointer(
-            const void *player,
-            std::uintptr_t offset)
+        void *ReadPedPointer(
+            const void *object,
+            std::uintptr_t offset) const
         {
-            if (player == nullptr)
+            if (!object)
                 return nullptr;
 
-            void *ped = nullptr;
-
             const auto *address =
-                static_cast<const std::uint8_t *>(player) + offset;
+                static_cast<const std::uint8_t *>(object) + offset;
 
-            std::memcpy(&ped, address, sizeof(ped));
+            if (!IsMemoryReadable(address, sizeof(void *)))
+                return nullptr;
 
-            return ped;
+            void *result = nullptr;
+
+            std::memcpy(
+                &result,
+                address,
+                sizeof(result));
+
+            if (!result || !IsMemoryReadable(result, sizeof(void *)))
+                return nullptr;
+
+            return result;
         }
 
         bool IsPedPointerReadable(const void *ped) const
@@ -394,5 +656,35 @@ namespace samp_cj::client
                 muscle);
         }
 
+        bool TryReadBodyStats(
+            const void *desc,
+            float &fat,
+            float &muscle) const
+        {
+            if (!desc || !IsMemoryReadable(desc, 0x78))
+                return false;
+
+            const auto *data =
+                static_cast<const std::uint8_t *>(desc);
+
+            float readFat = 0.0f;
+            float readMuscle = 0.0f;
+
+            std::memcpy(&readFat, data + 0x70, sizeof(readFat));
+            std::memcpy(&readMuscle, data + 0x74, sizeof(readMuscle));
+
+            if (!std::isfinite(readFat) ||
+                !std::isfinite(readMuscle))
+                return false;
+
+            if (readFat < 0.0f || readFat > 1000.0f ||
+                readMuscle < 0.0f || readMuscle > 1000.0f)
+                return false;
+
+            fat = readFat;
+            muscle = readMuscle;
+
+            return true;
+        }
     };
 }
