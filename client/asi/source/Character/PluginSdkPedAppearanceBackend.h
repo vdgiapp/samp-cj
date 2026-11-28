@@ -6,8 +6,14 @@
 #include <limits>
 
 #include <CClothes.h>
+#include <CKeyGen.h>
+#include <CClumpModelInfo.h>
+#include <CModelInfo.h>
 #include <CPlayerPed.h>
 #include <CPedClothesDesc.h>
+#include <CStats.h>
+#include <eStats.h>
+#include <common.h>
 
 #include "samp_cj/client/ClientPedApplier.h"
 #include "samp_cj/client/PedHandle.h"
@@ -99,31 +105,121 @@ namespace samp_cj::client
 
             auto* desc = reinterpret_cast<CPedClothesDesc*>(clothesDescRaw);
             const int texturePart = SlotToTexturePart(slot);
-            if (component.IsEquipped())
-            {
-                desc->SetTextureAndModel(component.textureName.c_str(), component.modelName.c_str(), texturePart);
-            }
-            else
-            {
-                // Clear by passing empty hash 0
-                desc->SetTextureAndModel(static_cast<unsigned int>(0), static_cast<unsigned int>(0), texturePart);
-            }
+            const int modelPart = TextureToModelPart(texturePart);
+
+            const char* texture = component.IsEquipped() ? component.textureName.c_str() : DefaultTexture(texturePart);
+            const char* model = component.IsEquipped() ? component.modelName.c_str() : DefaultModel(texturePart);
+
+            desc->m_anTextureKeys[texturePart] = HashOrZero(texture);
+            if (modelPart >= 0)
+                desc->m_anModelKeys[modelPart] = HashOrZero(model);
 
             return true;
         }
 
         bool RebuildPed(PedHandle handle) override
         {
-            CPlayerPed* playerPed = GetPlayerPed(handle);
-            if (!playerPed) return false;
+            CPlayerPed* playerPed = handle.IsLocal() ? FindPlayerPed() : GetPlayerPed(handle);
+            auto* desc = playerPed && playerPed->m_pPlayerData
+                ? playerPed->m_pPlayerData->m_pPedClothesDesc
+                : nullptr;
+            if (!playerPed || !desc) return false;
 
-            // bIgnoreFatAndMuscle = false → fat & muscle also applied
-            CClothes::RebuildPlayer(playerPed, false);
+            const float oldFat = CStats::GetStatValue(STAT_FAT);
+            const float oldMuscle = CStats::GetStatValue(STAT_MUSCLE);
+            CStats::SetStatValue(STAT_FAT, desc->m_fFatStat);
+            CStats::SetStatValue(STAT_MUSCLE, desc->m_fMuscleStat);
+
+            auto* modelInfo = reinterpret_cast<CClumpModelInfo*>(CModelInfo::GetModelInfo(0));
+            if (!modelInfo || !modelInfo->m_pRwClump) return false;
+
+            RpClump* originalTemplate = modelInfo->m_pRwClump;
+            RpClump* workingTemplate = RpClumpClone(originalTemplate);
+            if (!workingTemplate) return false;
+
+            modelInfo->m_pRwClump = workingTemplate;
+            CClothes::ConstructPedModel(0, *desc, nullptr, false);
+
+            RpClump* clothesTemplate = modelInfo->m_pRwClump;
+            if (!clothesTemplate || clothesTemplate == workingTemplate)
+            {
+                modelInfo->m_pRwClump = originalTemplate;
+                RpClumpDestroy(workingTemplate);
+                return false;
+            }
+
+            CAnimBlendAssociation* associations = playerPed->m_pRwClump
+                ? RpAnimBlendClumpExtractAssociations(playerPed->m_pRwClump)
+                : nullptr;
+
+            const unsigned int oldAnimGroup = playerPed->m_nAnimGroup;
+            playerPed->DeleteRwObject();
+            playerPed->m_nModelIndex = static_cast<unsigned short>(-1);
+            playerPed->SetModelIndex(0);
+            playerPed->m_nAnimGroup = oldAnimGroup;
+
+            if (associations && playerPed->m_pRwClump)
+                RpAnimBlendClumpGiveAssociations(playerPed->m_pRwClump, associations);
+
+            modelInfo->DeleteRwObject();
+            modelInfo->SetClump(originalTemplate);
+
+            if (!handle.IsLocal())
+            {
+                CStats::SetStatValue(STAT_FAT, oldFat);
+                CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
+            }
 
             return true;
         }
 
         private:
+        static unsigned int HashOrZero(const char* value)
+        {
+            return value && value[0] != '\0' ? CKeyGen::GetUppercaseKey(value) : 0;
+        }
+
+        static int TextureToModelPart(int texturePart)
+        {
+            switch (texturePart)
+            {
+                case 0: return 0;
+                case 1: return 1;
+                case 2: return 3;
+                case 3: return 4;
+                case 13: return 5;
+                case 14: return 6;
+                case 15: return 7;
+                case 16: return 8;
+                case 17: return 9;
+                default: return -1;
+            }
+        }
+
+        static const char* DefaultTexture(int texturePart)
+        {
+            switch (texturePart)
+            {
+                case 0: return "player_torso";
+                case 1: return "player_face";
+                case 2: return "jeansdenim";
+                case 3: return "foot";
+                default: return "";
+            }
+        }
+
+        static const char* DefaultModel(int texturePart)
+        {
+            switch (texturePart)
+            {
+                case 0: return "torso";
+                case 1: return "head";
+                case 2: return "legs";
+                case 3: return "feet";
+                default: return "";
+            }
+        }
+
         SampApiAdapter& m_adapter;
 
         // --------------------------------------------------------
@@ -132,14 +228,15 @@ namespace samp_cj::client
 
         void* GetGamePed(PedHandle handle) const
         {
-            if (handle.IsLocal()) return m_adapter.GetLocalGamePed();
+            if (handle.IsLocal()) return FindPlayerPed();
             return m_adapter.GetRemoteGamePed(static_cast<std::uint16_t>(handle.playerId));
         }
 
         void* GetClothesDesc(PedHandle handle) const
         {
-            if (handle.IsLocal()) return m_adapter.GetLocalCJPedClothesDesc();
-            return m_adapter.GetRemoteCJPedClothesDesc(static_cast<std::uint16_t>(handle.playerId));
+            auto* playerPed = GetPlayerPed(handle);
+            if (!playerPed || !playerPed->m_pPlayerData) return nullptr;
+            return playerPed->m_pPlayerData->m_pPedClothesDesc;
         }
 
         // Returns GTA SA CPlayerPed* via reinterpret_cast.

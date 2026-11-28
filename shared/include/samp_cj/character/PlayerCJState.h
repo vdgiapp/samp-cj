@@ -11,7 +11,7 @@ namespace samp_cj::character
     struct PlayerCJState
     {
         // Clothing, hairstyles, tattoos and accessories.
-        CharacterAppearance appearance{};
+        CharacterAppearance appearance = CharacterAppearance::DefaultCJ();
 
         // Fat and muscle.
         BodyState body{};
@@ -21,7 +21,7 @@ namespace samp_cj::character
 
         void Reset()
         {
-            appearance.ClearAll();
+            appearance = CharacterAppearance::DefaultCJ();
             body.Reset();
             revision = 0;
         }

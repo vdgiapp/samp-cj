@@ -64,6 +64,16 @@ namespace samp_cj::character
     {
         std::array<ComponentItem, kComponentCount> components{};
 
+        static CharacterAppearance DefaultCJ()
+        {
+            CharacterAppearance appearance;
+            appearance.Get(ComponentSlot::Torso).Set("player_torso", "torso");
+            appearance.Get(ComponentSlot::Head).Set("player_face", "head");
+            appearance.Get(ComponentSlot::Legs).Set("jeansdenim", "legs");
+            appearance.Get(ComponentSlot::Shoes).Set("foot", "feet");
+            return appearance;
+        }
+
         ComponentItem &Get(ComponentSlot slot)
         {
             return components[static_cast<std::size_t>(slot)];

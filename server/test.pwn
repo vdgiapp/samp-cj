@@ -4,6 +4,12 @@
 #include <open.mp>
 #include <samp-cj.inc>
 
+public OnFilterScriptInit()
+{
+    print("[samp-cj-test] filterscript loaded");
+    return 1;
+}
+
 public OnPlayerCommandText(playerid, cmdtext[])
 {
     if (!strcmp(cmdtext, "/cjtest", true))
@@ -21,13 +27,19 @@ public OnPlayerCommandText(playerid, cmdtext[])
     }
     if (!strcmp(cmdtext, "/cjclothes", true))
     {
-        CJ_SetComponent(playerid, CJ_COMPONENT_TORSO, "bbjersey", "sleevt");
-        CJ_SetComponent(playerid, CJ_COMPONENT_LEGS, "tracktrblue", "tracktr");
+        new torso = CJ_SetComponent(playerid, CJ_COMPONENT_TORSO, "bbjersey", "sleevt");
+        new legs = CJ_SetComponent(playerid, CJ_COMPONENT_LEGS, "tracktrblue", "tracktr");
+        new message[80];
+        format(message, sizeof message, "CJ_SetComponent returned torso=%d legs=%d", torso, legs);
+        SendClientMessage(playerid, 0xFFFFFFFF, message);
         return 1;
     }
     if (!strcmp(cmdtext, "/cjbody", true))
     {
-        CJ_SetBody(playerid, 800.0, 200.0);
+        new result = CJ_SetBody(playerid, 800.0, 200.0);
+        new message[64];
+        format(message, sizeof message, "CJ_SetBody returned %d", result);
+        SendClientMessage(playerid, 0xFFFFFFFF, message);
         return 1;
     }
     if (!strcmp(cmdtext, "/cjclear", true))

@@ -122,16 +122,19 @@ namespace samp_cj::server
 
             auto &state = stateIt->second;
             auto &delta = deltaIt->second;
+            const auto defaults = character::CharacterAppearance::DefaultCJ();
             bool changed = false;
 
             for (std::size_t i = 0; i < character::kComponentCount; ++i)
             {
                 auto &component = state.appearance.components[i];
-                if (!component.IsEquipped()) continue;
+                const auto &defaultComponent = defaults.components[i];
+                if (component.textureName == defaultComponent.textureName &&
+                    component.modelName == defaultComponent.modelName) continue;
 
-                component.Clear();
+                component = defaultComponent;
                 delta.changedComponents[i] = true;
-                delta.components[i].Clear();
+                delta.components[i] = defaultComponent;
                 changed = true;
             }
 
@@ -170,17 +173,20 @@ namespace samp_cj::server
 
             auto &state = stateIt->second;
             auto &delta = deltaIt->second;
+            const auto defaults = character::CharacterAppearance::DefaultCJ();
             const bool bodyChanged = state.body.fat != 0 || state.body.muscle != 0;
             bool appearanceChanged = false;
 
             for (std::size_t i = 0; i < character::kComponentCount; ++i)
             {
                 auto &component = state.appearance.components[i];
-                if (!component.IsEquipped()) continue;
+                const auto &defaultComponent = defaults.components[i];
+                if (component.textureName == defaultComponent.textureName &&
+                    component.modelName == defaultComponent.modelName) continue;
 
-                component.Clear();
+                component = defaultComponent;
                 delta.changedComponents[i] = true;
-                delta.components[i].Clear();
+                delta.components[i] = defaultComponent;
                 appearanceChanged = true;
             }
 
