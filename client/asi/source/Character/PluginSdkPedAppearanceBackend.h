@@ -200,10 +200,10 @@ namespace samp_cj::client
         {
             switch (texturePart)
             {
-                case 0: return "player_torso";
+                case 0: return "vest";
                 case 1: return "player_face";
                 case 2: return "jeansdenim";
-                case 3: return "foot";
+                case 3: return "sneakerbincblk";
                 default: return "";
             }
         }
@@ -212,10 +212,10 @@ namespace samp_cj::client
         {
             switch (texturePart)
             {
-                case 0: return "torso";
+                case 0: return "vest";
                 case 1: return "head";
-                case 2: return "legs";
-                case 3: return "feet";
+                case 2: return "jeans";
+                case 3: return "sneaker";
                 default: return "";
             }
         }

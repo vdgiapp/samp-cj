@@ -67,10 +67,10 @@ namespace samp_cj::character
         static CharacterAppearance DefaultCJ()
         {
             CharacterAppearance appearance;
-            appearance.Get(ComponentSlot::Torso).Set("player_torso", "torso");
+            appearance.Get(ComponentSlot::Torso).Set("vest", "vest");
             appearance.Get(ComponentSlot::Head).Set("player_face", "head");
-            appearance.Get(ComponentSlot::Legs).Set("jeansdenim", "legs");
-            appearance.Get(ComponentSlot::Shoes).Set("foot", "feet");
+            appearance.Get(ComponentSlot::Legs).Set("jeansdenim", "jeans");
+            appearance.Get(ComponentSlot::Shoes).Set("sneakerbincblk", "sneaker");
             return appearance;
         }
 

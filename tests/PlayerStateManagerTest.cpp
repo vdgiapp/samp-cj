@@ -368,7 +368,7 @@ static void TestAtomicResets()
     const auto* state = manager.Find(10);
     Check(state && state->revision == 4, "Character reset increments revision once");
     Check(state && state->body.fat == 0 && state->body.muscle == 0, "Character reset clears body");
-    Check(state && state->appearance.Get(character::ComponentSlot::Torso).textureName == "player_torso", "Character reset restores default torso");
+    Check(state && state->appearance.Get(character::ComponentSlot::Torso).textureName == "vest", "Character reset restores default torso");
     Check(state && !state->appearance.Get(character::ComponentSlot::Tattoo4).IsEquipped(), "Character reset clears tattoo");
 
     character::PlayerCJDelta reset{};
@@ -388,7 +388,7 @@ static void TestInitialRevision()
         manager.Find(10)->revision == 0,
         "Initial revision is zero");
     Check(
-        manager.Find(10)->appearance.Get(character::ComponentSlot::Torso).textureName == "player_torso",
+        manager.Find(10)->appearance.Get(character::ComponentSlot::Torso).textureName == "vest",
         "Initial state contains default torso");
     Check(
         manager.Find(10)->appearance.Get(character::ComponentSlot::Legs).textureName == "jeansdenim",
