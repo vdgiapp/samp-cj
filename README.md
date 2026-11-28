@@ -65,6 +65,8 @@ public OnCJBodyChanged(playerid, Float:fat, Float:muscle)
 }
 ```
 
+You can find textures, models, and other components for CJ [in this wiki](https://wiki.multitheftauto.com/wiki/CJ_Clothes).
+
 All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation because v1.0 does not implement a mandatory-client handshake.
 
 ## Features
