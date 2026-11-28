@@ -2,7 +2,70 @@
 
 Server-authoritative CJ appearance and body synchronization for SA-MP and open.mp.
 
-The server owns every accepted texture, model, body value, revision, snapshot, and delta. The client ASI is receive-only: it stores authoritative state and applies it to streamed GTA San Andreas CJ peds. It never requests clothing changes, submits arbitrary CJ state, increments revisions, or broadcasts appearance.
+## What this project does
+
+GTA San Andreas supports a modular CJ model: clothes, accessories, tattoos, fat, and muscle can be combined instead of selecting a single fixed skin. Standard SA-MP/open.mp synchronization only sends a player skin ID, so setting skin `0` does not communicate those CJ-specific details to other players.
+
+`samp-cj` adds that missing synchronization layer. A server script chooses the authoritative CJ outfit/body through Pawn natives. The server plugin/component stores and validates that state, then sends versioned updates to clients. The client ASI rebuilds each streamed CJ ped using the received state, so different players can use different CJ appearances at the same time.
+
+This project does **not** replace the normal player/skin system. It only provides extra appearance data for players rendered as CJ model `0`. Non-CJ skins continue to be handled normally by SA-MP/open.mp.
+
+## Responsibilities and trust model
+
+### Server plugin/component
+
+- Exposes Pawn natives and callbacks.
+- Validates player IDs, component slots, GTA texture/model names, and body values.
+- Owns the authoritative state and revision for every player.
+- Creates full snapshots and incremental deltas.
+- Synchronizes existing state to late joiners.
+- Broadcasts changes using reliable ordered RPCs.
+- Never reads or writes GTA client memory.
+
+### Client ASI
+
+- Detects a supported `samp.dll` build and registers receive-only RPC handlers.
+- Validates protocol data and rejects stale revisions.
+- Caches state even when the corresponding ped is not streamed.
+- Resolves local and remote CJ peds when they become available.
+- Builds an isolated RenderWare clothes/body clump for each ped.
+- Reapplies state after ped recreation or stream-in.
+- Never decides which texture/model is allowed by the server.
+- Never sends clothing state, change requests, or revisions to the server.
+
+### Pawn gamemode/filterscript
+
+The game mode decides *when* and *why* a player's CJ appearance changes. Examples include clothing stores, saved character data, admin tools, factions, or character creation. `samp-cj` transports and renders the resulting authoritative state; it does not implement gameplay rules or persistence.
+
+## Typical usage
+
+```pawn
+#include <samp-cj>
+
+public OnPlayerSpawn(playerid)
+{
+    SetPlayerSkin(playerid, 0);
+
+    CJ_SetComponent(playerid, CJ_COMPONENT_TORSO, "bbjersey", "sleevt");
+    CJ_SetComponent(playerid, CJ_COMPONENT_LEGS, "tracktrblue", "tracktr");
+    CJ_SetBody(playerid, 0.0, 1000.0);
+    return 1;
+}
+
+public OnCJAppearanceChanged(playerid, E_CJ_COMPONENT_SLOT:slot)
+{
+    printf("CJ slot %d changed for player %d", _:slot, playerid);
+    return 1;
+}
+
+public OnCJBodyChanged(playerid, Float:fat, Float:muscle)
+{
+    printf("CJ body changed for player %d: fat %.1f muscle %.1f", playerid, fat, muscle);
+    return 1;
+}
+```
+
+All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation because v1.0 does not implement a mandatory-client handshake.
 
 ## Features
 
@@ -35,6 +98,28 @@ GTA SA per-ped CJ clump
 ```
 
 Only successful state changes increment the revision. Invalid or unchanged mutations return `0` and do not broadcast. The client rejects invalid and stale state.
+
+## How synchronization works
+
+1. A Pawn script calls a `CJ_*` mutation native.
+2. The server validates the input and compares it with the current state.
+3. If the state changed, the server increments its revision and broadcasts a delta.
+4. A full snapshot is also available as a recovery/baseline mechanism.
+5. The client accepts only valid data with a newer revision.
+6. If the player's CJ ped is streamed, the client builds and attaches the visual model immediately; otherwise it waits until stream-in.
+7. When a new player joins, the server sends the authoritative states of players who were already connected.
+
+Appearance is stored independently from the live GTA ped. Respawn, stream-out, or ped recreation therefore does not erase the authoritative server state.
+
+## What developers must provide
+
+- A server-side rule for which connected players use CJ skin `0`.
+- Valid GTA SA clothing texture/model names.
+- Persistence if outfits must survive a server restart or reconnect; this project keeps runtime state only.
+- Distribution/installation of `samp-cj.asi` to clients that should see synchronized CJ visuals.
+- Avoidance of RPC ID `200`/`201` conflicts with other custom extensions.
+
+The project intentionally does not scan client files, enforce installation, download clothing assets, or add custom models. It synchronizes names already present in the standard GTA SA CJ clothing system.
 
 ## Compatibility
 
@@ -171,7 +256,7 @@ The include chains `OnPlayerConnect` and `OnPlayerDisconnect` to internal lifecy
 
 ## Pawn API
 
-Mutation natives return `1` only when authoritative state actually changes. Invalid players, slots, names, body values, or unchanged values return `0`.
+Mutation natives return `1` only when authoritative state actually changes. Invalid players, slots, names, body values, or unchanged values return `0`. Calling several mutation natives creates several revisions and broadcasts; applications that restore saved data should apply only the fields they need or expect one update per successful call.
 
 ```pawn
 CJ_SetComponent(playerid, slot, texture[], model[])
@@ -228,6 +313,39 @@ ctest --test-dir build-tests --output-on-failure
 ```
 
 The suite covers serialization, deltas, revisions, server state management/synchronization, client state management, and ped application behavior.
+
+## Operational notes and limitations
+
+- The feature is visible only on CJ model `0`; scripts remain responsible for calling `SetPlayerSkin(playerid, 0)` when appropriate.
+- Clients without the ASI are not kicked and see normal skin `0` only.
+- The server does not persist state to a database or file. Load saved state from the game mode after connect.
+- Client compatibility is intentionally restricted to exact known `samp.dll` builds because the ASI resolves internal pools and peds through version-specific offsets.
+- The client uses standard GTA SA clothing assets. A texture/model name that does not exist in the installed game data cannot be rendered correctly.
+- Body/model rebuilding is more expensive than ordinary skin switching. Avoid changing many components every frame.
+- Legacy SA-MP uses an internal RakServer ABI and is released only for x86. open.mp should use the native component.
+- v1.0 has no capability handshake, automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper.
+
+## Troubleshooting
+
+### Natives work, but appearance does not change
+
+- Confirm the player's server skin is `0`.
+- Confirm the viewer installed the Release `samp-cj.asi` and that an ASI loader loads it.
+- Confirm the viewer uses one of the supported `samp.dll` builds.
+- Confirm client and server come from the same release/protocol version.
+- Verify texture and model names against GTA SA clothing data.
+
+### New players do not see an older state
+
+Use matching v1.0 client/server builds and ensure player lifecycle hooks from `samp-cj.inc` are not bypassed. The include must be compiled into the script that owns `OnPlayerConnect`/`OnPlayerDisconnect`.
+
+### open.mp crashes while loading the Windows component
+
+Build Windows open.mp components with MSVC, not MinGW. The open.mp component API crosses a C++ ABI boundary.
+
+### Legacy plugin fails under open.mp
+
+Do not load the legacy binary through `pawn.legacy_plugins`. Copy and use the native `samp-cj-omp` component instead.
 
 ## v1.0.0 release contents
 
