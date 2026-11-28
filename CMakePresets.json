@@ -21,11 +21,10 @@
     {
       "name": "windows-x86-omp",
       "displayName": "OMP windows x86",
-      "generator": "Visual Studio 17 2022",
+      "generator": "Visual Studio 18 2026",
       "architecture": "Win32",
       "binaryDir": "${sourceDir}/build/windows-x86-omp-msvc",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
         "SAMP_CJ_BUILD_OMP": "ON"
       }
@@ -45,11 +44,10 @@
     {
       "name": "windows-x64-omp",
       "displayName": "OMP windows x64",
-      "generator": "Visual Studio 17 2022",
+      "generator": "Visual Studio 18 2026",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/windows-x64-omp-msvc",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
         "SAMP_CJ_BUILD_OMP": "ON"
       }
@@ -73,7 +71,6 @@
       "binaryDir": "${sourceDir}/build/linux-x86-omp",
       "toolchainFile": "${sourceDir}/cmake/toolchains/linux-x86-gcc.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
         "SAMP_CJ_BUILD_OMP": "ON"
       }
@@ -97,7 +94,6 @@
       "binaryDir": "${sourceDir}/build/linux-x64-omp",
       "toolchainFile": "${sourceDir}/cmake/toolchains/linux-x64-gcc.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
         "SAMP_CJ_BUILD_OMP": "ON"
       }

@@ -18,7 +18,7 @@ Hybrid GTA San Andreas client + SA-MP / open.mp server project for CJ appearance
 
 The client is intentionally separate from CMake server builds. Open `client/asi/samp-cj.sln` in Visual Studio. The original generated `.slnx` is retained. The generated project expects `PLUGIN_SDK_DIR` to point to the Plugin-SDK root; `GTA_SA_DIR` is optional and controls post-build copy/debug launch settings.
 
-> Toolset note: `client/asi/samp-cj.vcxproj` is preserved from the supplied Plugin-SDK generator output and specifies MSVC toolset `v145`. Use an installed VS toolset that supports it, or change the project and SDK build consistently if targeting another Visual Studio version. The `.sln` format is the classic Visual Studio solution format; it does not itself guarantee toolset compatibility.
+> Toolset note: Windows open.mp presets use Visual Studio 2026 (`Visual Studio 18 2026`). The client project uses MSVC toolset `v145`; build Plugin-SDK and the ASI with the same installed toolset.
 
 ## Server build requirements
 
