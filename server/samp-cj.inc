@@ -87,8 +87,14 @@ native CJ_OnPlayerDisconnect(playerid);
 // Callbacks
 // ============================================================
 
+// Called after an authoritative component mutation.
+// CJ_ResetAppearance invokes it once for each component actually cleared.
 forward OnCJAppearanceChanged(playerid, E_CJ_COMPONENT_SLOT:slot);
+
+// Called with the final authoritative body values after a body mutation.
 forward OnCJBodyChanged(playerid, Float:fat, Float:muscle);
+
+// Called once after CJ_ResetCharacter changes state.
 forward OnCJCharacterReset(playerid);
 
 // ============================================================

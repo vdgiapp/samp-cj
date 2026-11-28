@@ -77,11 +77,8 @@ namespace samp_cj::client
                 return;
             }
 
-            ProbePedStates();
-
-            if (m_probeCounter < 15) return;
-            m_probeCounter = 0;
             ProbeSampConnection();
+            ProbePedStates();
         }
 
         // ---------------------------------------------------------
@@ -118,28 +115,28 @@ namespace samp_cj::client
         {
             void* netGame = m_sampApi.GetNetGame();
             const bool connected = netGame && m_sampApi.IsConnected();
-            void* rakClient = connected ? m_sampApi.GetRakClient() : nullptr;
+            void* rakClient = netGame ? m_sampApi.GetRakClient() : nullptr;
 
-            const bool sessionChanged =
+            const bool transportChanged =
                 netGame != m_lastNetGame ||
-                connected != m_wasConnected ||
-                (connected && rakClient != m_lastRakClient);
+                rakClient != m_lastRakClient;
+            const bool disconnected = m_wasConnected && !connected;
 
-            if (sessionChanged)
+            if (transportChanged && m_receiver)
             {
-                if (m_receiver)
-                {
-                    if (m_receiver->IsRegisteredTo(m_lastRakClient) && m_lastRakClient == rakClient)
-                        m_receiver->Unregister();
-                    else
-                        m_receiver->AbandonRegistration();
-                }
+                if (m_receiver->IsRegisteredTo(m_lastRakClient) && m_lastRakClient == rakClient)
+                    m_receiver->Unregister();
+                else
+                    m_receiver->AbandonRegistration();
+            }
 
+            if (transportChanged || disconnected)
+            {
                 if (m_stateManager) m_stateManager->Clear();
                 m_appliedStates.clear();
             }
 
-            if (connected && rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
+            if (rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
                 m_receiver->Register(rakClient);
 
             m_lastNetGame = netGame;

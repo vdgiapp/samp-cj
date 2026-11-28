@@ -86,6 +86,7 @@ public:
     {
         if (component == m_pawn)
         {
+            m_scripts.clear();
             m_pawn = nullptr;
         }
     }
@@ -95,6 +96,7 @@ public:
         if (m_pawn)
         {
             m_pawn->getEventDispatcher().removeEventHandler(this);
+            m_scripts.clear();
             m_pawn = nullptr;
         }
         if (m_core)
@@ -144,6 +146,9 @@ public:
 
     void onAmxLoad(IPawnScript& script) override
     {
+        if (std::find(m_scripts.begin(), m_scripts.end(), &script) == m_scripts.end())
+            m_scripts.push_back(&script);
+
         static const AMX_NATIVE_INFO kNatives[] =
         {
             { "CJ_SetComponent",        &Native_CJ_SetComponent },
@@ -168,8 +173,9 @@ public:
         script.Register(kNatives, static_cast<int>(sizeof(kNatives) / sizeof(kNatives[0])));
     }
 
-    void onAmxUnload(IPawnScript& /*script*/) override
+    void onAmxUnload(IPawnScript& script) override
     {
+        m_scripts.erase(std::remove(m_scripts.begin(), m_scripts.end(), &script), m_scripts.end());
     }
 
 private:
@@ -178,6 +184,7 @@ private:
 
     PlayerStateManager      m_stateManager;
     PlayerStateSynchronizer m_synchronizer{ m_stateManager };
+    std::vector<IPawnScript*> m_scripts;
 
     static inline OmpCJComponent* s_instance = nullptr;
 
@@ -240,6 +247,43 @@ private:
 
         ServerBroadcaster::SendDeltaToAll(playerId, delta);
         m_stateManager.AcknowledgePendingDelta(playerId, revision);
+        BroadcastSnapshot(playerId);
+    }
+
+    void DispatchAppearanceChanged(PlayerId playerId, character::ComponentSlot slot)
+    {
+        const auto scripts = m_scripts;
+        for (IPawnScript* script : scripts)
+        {
+            if (!script || !script->IsLoaded()) continue;
+            script->Call("OnCJAppearanceChanged", DefaultReturnValue_True,
+                static_cast<cell>(playerId), static_cast<cell>(slot));
+        }
+    }
+
+    void DispatchBodyChanged(PlayerId playerId)
+    {
+        const auto* state = m_stateManager.Find(playerId);
+        if (!state) return;
+
+        const auto scripts = m_scripts;
+        for (IPawnScript* script : scripts)
+        {
+            if (!script || !script->IsLoaded()) continue;
+            script->Call("OnCJBodyChanged", DefaultReturnValue_True,
+                static_cast<cell>(playerId), state->body.fat, state->body.muscle);
+        }
+    }
+
+    void DispatchCharacterReset(PlayerId playerId)
+    {
+        const auto scripts = m_scripts;
+        for (IPawnScript* script : scripts)
+        {
+            if (!script || !script->IsLoaded()) continue;
+            script->Call("OnCJCharacterReset", DefaultReturnValue_True,
+                static_cast<cell>(playerId));
+        }
     }
 
     static bool ReadString(IPawnScript* script, cell addr, char* buf, std::size_t maxLen)
@@ -281,6 +325,7 @@ private:
             return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchAppearanceChanged(playerId, slot);
         return 1;
     }
 
@@ -299,6 +344,7 @@ private:
             return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchAppearanceChanged(playerId, slot);
         return 1;
     }
 
@@ -350,9 +396,21 @@ private:
             return 0;
 
         const auto playerId = static_cast<PlayerId>(params[1]);
+        const auto* state = s_instance->m_stateManager.Find(playerId);
+        if (!state) return 0;
+
+        std::vector<character::ComponentSlot> changedSlots;
+        for (std::size_t i = 0; i < character::kComponentCount; ++i)
+        {
+            const auto slot = static_cast<character::ComponentSlot>(i);
+            if (state->appearance.Get(slot).IsEquipped()) changedSlots.push_back(slot);
+        }
+
         if (!s_instance->m_stateManager.ResetAppearance(playerId)) return 0;
 
         s_instance->BroadcastDelta(playerId);
+        for (const auto slot : changedSlots)
+            s_instance->DispatchAppearanceChanged(playerId, slot);
         return 1;
     }
 
@@ -373,6 +431,7 @@ private:
             return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchBodyChanged(playerId);
         return 1;
     }
 
@@ -392,6 +451,7 @@ private:
             return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchBodyChanged(playerId);
         return 1;
     }
 
@@ -411,6 +471,7 @@ private:
             return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchBodyChanged(playerId);
         return 1;
     }
 
@@ -445,6 +506,7 @@ private:
         if (!s_instance->m_stateManager.ResetBody(playerId)) return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchBodyChanged(playerId);
         return 1;
     }
 
@@ -457,6 +519,7 @@ private:
         if (!s_instance->m_stateManager.ResetCharacter(playerId)) return 0;
 
         s_instance->BroadcastDelta(playerId);
+        s_instance->DispatchCharacterReset(playerId);
         return 1;
     }
 

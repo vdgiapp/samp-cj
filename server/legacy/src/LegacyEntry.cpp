@@ -56,12 +56,19 @@ using logprintf_t = void(*)(const char* fmt, ...);
 using amx_Register_t = int(*)(AMX*, const AMX_NATIVE_INFO*, int);
 using amx_GetString_fn_t = int(*)(char*, const cell*, int, std::size_t);
 using amx_GetAddr_t = int(*)(AMX*, cell, cell**);
+using amx_Exec_t = int(*)(AMX*, cell*, int);
+using amx_FindPublic_t = int(*)(AMX*, const char*, int*);
+using amx_Push_t = int(*)(AMX*, cell);
 using get_rak_server_t = void*(*)();
 
 static logprintf_t s_logprintf = nullptr;
 static amx_Register_t s_amxRegister = nullptr;
 static amx_GetString_fn_t s_amxGetString = nullptr;
 static amx_GetAddr_t s_amxGetAddr = nullptr;
+static amx_Exec_t s_amxExec = nullptr;
+static amx_FindPublic_t s_amxFindPublic = nullptr;
+static amx_Push_t s_amxPush = nullptr;
+static std::vector<AMX*> s_loadedAmxs;
 
 // -----------------------------------------------------------------
 // Plugin data table indices (matches SA-MP plugin SDK)
@@ -96,6 +103,33 @@ static cell FloatToCell(float value)
     static_assert(sizeof(result) == sizeof(value), "float and cell must be 32-bit");
     std::memcpy(&result, &value, sizeof(result));
     return result;
+}
+
+static void DispatchCallback(const char* name, const std::vector<cell>& arguments)
+{
+    if (!s_amxFindPublic || !s_amxPush || !s_amxExec) return;
+
+    const auto scripts = s_loadedAmxs;
+    for (AMX* amx : scripts)
+    {
+        if (!amx) continue;
+        int index = 0;
+        if (s_amxFindPublic(amx, name, &index) != 0) continue;
+
+        bool pushed = true;
+        for (auto it = arguments.rbegin(); it != arguments.rend(); ++it)
+        {
+            if (s_amxPush(amx, *it) != 0)
+            {
+                pushed = false;
+                break;
+            }
+        }
+
+        if (!pushed) continue;
+        cell retval = 0;
+        s_amxExec(amx, &retval, index);
+    }
 }
 
 static samp_cj::server::PlayerStateManager s_stateManager;
@@ -146,6 +180,16 @@ static void BroadcastSnapshot(samp_cj::server::PlayerId playerId)
     samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
 }
 
+static void DispatchBodyChanged(samp_cj::server::PlayerId playerId)
+{
+    const auto* state = s_stateManager.Find(playerId);
+    if (!state) return;
+    DispatchCallback("OnCJBodyChanged", {
+        static_cast<cell>(playerId),
+        FloatToCell(state->body.fat),
+        FloatToCell(state->body.muscle)});
+}
+
 static void BroadcastDelta(samp_cj::server::PlayerId playerId)
 {
     const auto* pending = s_stateManager.FindPendingDelta(playerId);
@@ -157,6 +201,7 @@ static void BroadcastDelta(samp_cj::server::PlayerId playerId)
 
     samp_cj::server::ServerBroadcaster::SendDeltaToAll(playerId, delta);
     s_stateManager.AcknowledgePendingDelta(playerId, revision);
+    BroadcastSnapshot(playerId);
 }
 
 // -----------------------------------------------------------------
@@ -184,6 +229,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetComponent(AMX* amx, cell* params)
     if (!s_stateManager.UpdateComponent(playerId, slot, item)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchCallback("OnCJAppearanceChanged", {static_cast<cell>(playerId), static_cast<cell>(slot)});
     return 1;
 }
 
@@ -202,6 +248,7 @@ static cell AMX_NATIVE_CALL Native_CJ_ClearComponent(AMX* amx, cell* params)
     if (!s_stateManager.UpdateComponent(playerId, slot, empty)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchCallback("OnCJAppearanceChanged", {static_cast<cell>(playerId), static_cast<cell>(slot)});
     return 1;
 }
 
@@ -270,9 +317,21 @@ static cell AMX_NATIVE_CALL Native_CJ_ResetAppearance(AMX* amx, cell* params)
     if (params[0] < sizeof(cell)) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
+    const auto* state = s_stateManager.Find(playerId);
+    if (!state) return 0;
+
+    std::vector<samp_cj::character::ComponentSlot> changedSlots;
+    for (std::size_t i = 0; i < samp_cj::character::kComponentCount; ++i)
+    {
+        const auto slot = static_cast<samp_cj::character::ComponentSlot>(i);
+        if (state->appearance.Get(slot).IsEquipped()) changedSlots.push_back(slot);
+    }
+
     if (!s_stateManager.ResetAppearance(playerId)) return 0;
 
     BroadcastDelta(playerId);
+    for (const auto slot : changedSlots)
+        DispatchCallback("OnCJAppearanceChanged", {static_cast<cell>(playerId), static_cast<cell>(slot)});
     return 1;
 }
 
@@ -292,6 +351,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetBody(AMX* amx, cell* params)
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchBodyChanged(playerId);
     return 1;
 }
 
@@ -311,6 +371,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetFat(AMX* amx, cell* params)
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchBodyChanged(playerId);
     return 1;
 }
 
@@ -330,6 +391,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetMuscle(AMX* amx, cell* params)
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchBodyChanged(playerId);
     return 1;
 }
 
@@ -365,6 +427,7 @@ static cell AMX_NATIVE_CALL Native_CJ_ResetBody(AMX* amx, cell* params)
     if (!s_stateManager.ResetBody(playerId)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchBodyChanged(playerId);
     return 1;
 }
 
@@ -378,6 +441,7 @@ static cell AMX_NATIVE_CALL Native_CJ_ResetCharacter(AMX* amx, cell* params)
     if (!s_stateManager.ResetCharacter(playerId)) return 0;
 
     BroadcastDelta(playerId);
+    DispatchCallback("OnCJCharacterReset", {static_cast<cell>(playerId)});
     return 1;
 }
 
@@ -489,8 +553,11 @@ enum PluginDataIndex : std::size_t
 // AMX exports sub-table indices (amxplugin.h alphabetical order)
 enum AmxExportsIndex : std::size_t
 {
+    AMX_EXPORTS_Exec = 7,
+    AMX_EXPORTS_FindPublic = 9,
     AMX_EXPORTS_GetAddr = 13,
     AMX_EXPORTS_GetString = 17,
+    AMX_EXPORTS_Push = 29,
     AMX_EXPORTS_Register = 33,
 };
 
@@ -508,8 +575,11 @@ extern "C"
         s_logprintf = reinterpret_cast<logprintf_t>(ppData[PLUGIN_DATA_LOGPRINTF]);
 
         void** amxExports = reinterpret_cast<void**>(ppData[PLUGIN_DATA_AMX_EXPORTS]);
+        s_amxExec = reinterpret_cast<amx_Exec_t>(amxExports[AMX_EXPORTS_Exec]);
+        s_amxFindPublic = reinterpret_cast<amx_FindPublic_t>(amxExports[AMX_EXPORTS_FindPublic]);
         s_amxGetAddr = reinterpret_cast<amx_GetAddr_t> (amxExports[AMX_EXPORTS_GetAddr]);
         s_amxGetString = reinterpret_cast<amx_GetString_fn_t>(amxExports[AMX_EXPORTS_GetString]);
+        s_amxPush = reinterpret_cast<amx_Push_t>(amxExports[AMX_EXPORTS_Push]);
         s_amxRegister = reinterpret_cast<amx_Register_t> (amxExports[AMX_EXPORTS_Register]);
 
         auto getRakServer = reinterpret_cast<get_rak_server_t>(ppData[PLUGIN_DATA_RAKSERVER]);
@@ -532,6 +602,7 @@ extern "C"
     EXPORT void PLUGIN_CALL Unload()
     {
         samp_cj::server::g_sendRpcFn = nullptr;
+        s_loadedAmxs.clear();
         s_rakServer = nullptr;
 
         if (s_logprintf)
@@ -543,9 +614,12 @@ extern "C"
     {
         if (s_amxRegister)
             s_amxRegister(amx, kNatives, -1);
+        if (amx && std::find(s_loadedAmxs.begin(), s_loadedAmxs.end(), amx) == s_loadedAmxs.end())
+            s_loadedAmxs.push_back(amx);
     }
 
-    EXPORT void PLUGIN_CALL AmxUnload(AMX* /*amx*/)
+    EXPORT void PLUGIN_CALL AmxUnload(AMX* amx)
     {
+        s_loadedAmxs.erase(std::remove(s_loadedAmxs.begin(), s_loadedAmxs.end(), amx), s_loadedAmxs.end());
     }
 }
