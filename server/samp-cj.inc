@@ -79,6 +79,10 @@ native CJ_GetRevision(playerid);
 // Request a full state refresh for this player.
 native CJ_RefreshPlayer(playerid);
 
+// Internal lifecycle natives (auto-hooked below).
+native CJ_OnPlayerConnect(playerid);
+native CJ_OnPlayerDisconnect(playerid);
+
 // ============================================================
 // Callbacks
 // ============================================================
@@ -86,3 +90,45 @@ native CJ_RefreshPlayer(playerid);
 forward OnCJAppearanceChanged(playerid, E_CJ_COMPONENT_SLOT:slot);
 forward OnCJBodyChanged(playerid, fat, muscle);
 forward OnCJCharacterReset(playerid);
+
+// ============================================================
+// Player lifecycle hooks
+// ============================================================
+
+public OnPlayerConnect(playerid)
+{
+    CJ_OnPlayerConnect(playerid);
+    #if defined CJ_OnPlayerConnect_Chain
+        return CJ_OnPlayerConnect_Chain(playerid);
+    #else
+        return 1;
+    #endif
+}
+#if defined _ALS_OnPlayerConnect
+    #undef OnPlayerConnect
+#else
+    #define _ALS_OnPlayerConnect
+#endif
+#define OnPlayerConnect CJ_OnPlayerConnect_Chain
+#if defined CJ_OnPlayerConnect_Chain
+    forward CJ_OnPlayerConnect_Chain(playerid);
+#endif
+
+public OnPlayerDisconnect(playerid, reason)
+{
+    CJ_OnPlayerDisconnect(playerid);
+    #if defined CJ_OnPlayerDisconnect_Chain
+        return CJ_OnPlayerDisconnect_Chain(playerid, reason);
+    #else
+        return 1;
+    #endif
+}
+#if defined _ALS_OnPlayerDisconnect
+    #undef OnPlayerDisconnect
+#else
+    #define _ALS_OnPlayerDisconnect
+#endif
+#define OnPlayerDisconnect CJ_OnPlayerDisconnect_Chain
+#if defined CJ_OnPlayerDisconnect_Chain
+    forward CJ_OnPlayerDisconnect_Chain(playerid, reason);
+#endif

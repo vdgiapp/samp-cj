@@ -222,8 +222,16 @@ static void TestBuildDelta()
         "Synchronized delta torso texture");
 
     Check(
+        manager.HasPendingDelta(10),
+        "BuildDelta does not consume pending before acknowledge");
+
+    Check(
+        manager.AcknowledgePendingDelta(10, restored.revision),
+        "Acknowledge sent delta");
+
+    Check(
         !manager.HasPendingDelta(10),
-        "Successful delta build clears pending");
+        "Acknowledge clears pending delta");
 
     packet.clear();
 
@@ -256,6 +264,15 @@ static void TestBuildDeltaAfterPreviousDelta()
     Check(
         synchronizer.BuildDelta(10, firstPacket),
         "Build first delta");
+
+    character::PlayerCJDelta firstRestored{};
+    Check(
+        protocol::DeserializePlayerCJDelta(firstPacket, firstRestored),
+        "Deserialize first delta");
+
+    Check(
+        manager.AcknowledgePendingDelta(10, firstRestored.revision),
+        "Acknowledge first delta");
 
     character::ComponentItem tattoo{};
     tattoo.Set("4weed", "4WEED");

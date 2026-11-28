@@ -106,6 +106,32 @@ static void TestApplyAppearanceDelta()
     assert(torso.modelName == "tshirt");
 }
 
+static void TestApplyResetDelta()
+{
+    client::ClientPlayerStateManager manager;
+
+    character::PlayerCJState snapshot;
+    snapshot.revision = 10;
+    snapshot.body.fat = 300;
+    snapshot.body.muscle = 700;
+    snapshot.appearance.Get(character::ComponentSlot::Torso).Set("tshirtwhite", "tshirt");
+
+    assert(manager.ApplySnapshot(1, snapshot) == client::StateApplyResult::Accepted);
+
+    character::PlayerCJDelta delta;
+    delta.Clear();
+    delta.revision = 11;
+    delta.flags = protocol::kDeltaBodyFlag | protocol::kDeltaAppearanceFlag;
+    delta.body.Reset();
+    delta.changedComponents[0] = true;
+    delta.components[0].Clear();
+
+    assert(manager.ApplyDelta(1, delta) == client::StateApplyResult::Accepted);
+    assert(manager.Find(1)->revision == 11);
+    assert(manager.Find(1)->body.fat == 0);
+    assert(!manager.Find(1)->appearance.Get(character::ComponentSlot::Torso).IsEquipped());
+}
+
 static void TestDeltaBeforeSnapshot()
 {
     client::ClientPlayerStateManager manager;
@@ -231,6 +257,7 @@ int main()
     TestRejectOlderSnapshot();
     TestApplyBodyDelta();
     TestApplyAppearanceDelta();
+    TestApplyResetDelta();
     TestDeltaBeforeSnapshot();
     TestRejectDuplicateAndOlderDelta();
     TestRevisionWraparound();

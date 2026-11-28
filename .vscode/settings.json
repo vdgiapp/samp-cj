@@ -71,5 +71,6 @@
             ],
             "icon": "terminal-powershell"
         }
-    }
+    },
+    "CodeGPT.apiKey": "Anthropic"
 }

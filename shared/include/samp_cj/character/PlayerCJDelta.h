@@ -15,9 +15,7 @@ namespace samp_cj::character
     {
         std::uint32_t revision = 0;
 
-        std::uint8_t flags =
-            protocol::kDeltaBodyFlag |
-            protocol::kDeltaAppearanceFlag;
+        std::uint8_t flags = protocol::kDeltaBodyFlag | protocol::kDeltaAppearanceFlag;
 
         BodyState body{};
 
@@ -43,11 +41,9 @@ namespace samp_cj::character
         std::size_t GetChangedComponentCount() const
         {
             std::size_t count = 0;
-
             for (bool changed : changedComponents)
             {
-                if (changed)
-                    ++count;
+                if (changed) ++count;
             }
 
             return count;
@@ -58,11 +54,11 @@ namespace samp_cj::character
             revision = 0;
             flags = 0;
             body.Reset();
-
             changedComponents.fill(false);
-
             for (ComponentItem& component : components)
+            {
                 component.Clear();
+            }
         }
     };
 }

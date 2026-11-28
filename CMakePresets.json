@@ -105,19 +105,19 @@
   ],
   "buildPresets": [
     {
-      "name": "win-x86-legacy",
+      "name": "windows-x86-legacy",
       "configurePreset": "windows-x86-legacy"
     },
     {
-      "name": "win-x86-omp",
+      "name": "windows-x86-omp",
       "configurePreset": "windows-x86-omp"
     },
     {
-      "name": "win-x64-legacy",
+      "name": "windows-x64-legacy",
       "configurePreset": "windows-x64-legacy"
     },
     {
-      "name": "win-x64-omp",
+      "name": "windows-x64-omp",
       "configurePreset": "windows-x64-omp"
     },
     {

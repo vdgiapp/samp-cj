@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "samp_cj/server/PlayerStateManager.h"
+#include "samp_cj/character/PlayerCJDeltaValidation.h"
 
 using namespace samp_cj;
 
@@ -338,6 +339,46 @@ static void TestPendingDeltaDisconnect()
         "Cannot take delta after disconnect");
 }
 
+static void TestAtomicResets()
+{
+    server::PlayerStateManager manager;
+    manager.Connect(10);
+
+    Check(!manager.ResetAppearance(10), "Reject unchanged appearance reset");
+    Check(!manager.ResetBody(10), "Reject unchanged body reset");
+    Check(!manager.ResetCharacter(10), "Reject unchanged character reset");
+
+    character::ComponentItem torso{};
+    torso.Set("tshirtwhite", "tshirt");
+    character::ComponentItem tattoo{};
+    tattoo.Set("4weed", "4WEED");
+    character::BodyState body{};
+    body.fat = 300;
+    body.muscle = 700;
+
+    manager.UpdateComponent(10, character::ComponentSlot::Torso, torso);
+    manager.UpdateComponent(10, character::ComponentSlot::Tattoo4, tattoo);
+    manager.UpdateBody(10, body);
+
+    character::PlayerCJDelta setup{};
+    manager.TakePendingDelta(10, setup);
+
+    Check(manager.ResetCharacter(10), "Reset complete character");
+
+    const auto* state = manager.Find(10);
+    Check(state && state->revision == 4, "Character reset increments revision once");
+    Check(state && state->body.fat == 0 && state->body.muscle == 0, "Character reset clears body");
+    Check(state && !state->appearance.Get(character::ComponentSlot::Torso).IsEquipped(), "Character reset clears torso");
+    Check(state && !state->appearance.Get(character::ComponentSlot::Tattoo4).IsEquipped(), "Character reset clears tattoo");
+
+    character::PlayerCJDelta reset{};
+    Check(manager.CopyPendingDelta(10, reset), "Character reset creates delta");
+    Check(reset.revision == 4, "Reset delta revision");
+    Check(reset.HasBody() && reset.HasAppearance(), "Reset delta contains both groups");
+    Check(reset.GetChangedComponentCount() == 2, "Reset delta contains cleared components");
+    Check(character::IsValidPlayerCJDelta(reset), "Reset delta is valid");
+}
+
 static void TestInitialRevision()
 {
     server::PlayerStateManager manager;
@@ -361,6 +402,7 @@ int main()
     TestPendingDeltaMerge();
     TestPendingDeltaOverwrite();
     TestPendingDeltaDisconnect();
+    TestAtomicResets();
 
     TestInitialRevision();
 

@@ -51,4 +51,4 @@ cmake --build --preset build-linux-x64-omp
 
 ## Current implementation status
 
-This archive is a build/layout foundation, not a finished CJ appearance implementation. Shared state and server entry points are placeholders. Legacy SA-MP and open.mp adapters are separate binaries and will share the code in `shared/` and `server/core/` as those modules are implemented. Client ASI source is the generated Plugin-SDK starter supplied for this project.
+The project implements server-authoritative CJ state, validated snapshot/delta serialization, monotonic revisions, legacy SA-MP and open.mp broadcast adapters, and a receive-only client ASI. The client retains authoritative state across ped stream-out and reapplies it when a CJ ped becomes available or is recreated.

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Release GTA-SA|Win32">
@@ -133,8 +133,11 @@ xcopy /Y "$(TargetPath)" "$(GTA_SA_DIR)\scripts"
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="source\Main.cpp" />
+    <ClCompile Include="..\..\shared\src\client\ClientPedApplier.cpp" />
     <ClInclude Include="source\character\ClientCharacterState.h" />
     <ClInclude Include="source\character\PluginSdkPedAppearanceBackend.h" />
+    <ClInclude Include="source\network\CJNetworkReceiver.h" />
+    <ClInclude Include="source\network\CJPacketIds.h" />
     <ClInclude Include="source\samp\ClientPedMemory.h" />
     <ClInclude Include="source\samp\SampApiAdapter.h" />
     <ClInclude Include="source\samp\SampApiOffsets.h" />

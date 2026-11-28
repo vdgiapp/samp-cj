@@ -134,6 +134,13 @@ namespace samp_cj::client
             m_revisionTracker.Clear();
         }
 
+        template <typename Visitor>
+        void ForEachState(Visitor&& visitor) const
+        {
+            for (const auto& entry : m_states)
+                visitor(entry.first, entry.second);
+        }
+
         std::size_t GetPlayerCount() const
         {
             return m_states.size();
