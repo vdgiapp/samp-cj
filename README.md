@@ -31,23 +31,27 @@ The client is intentionally separate from CMake server builds. Open `client/asi/
 
 List presets: `cmake --list-presets` and `cmake --list-presets=build`.
 
-Example Windows x86 Legacy Plugin (MSYS2 UCRT64 terminal):
+Run Windows legacy presets from a shell where the matching MinGW compiler and Ninja are on `PATH`:
 ```sh
-export PATH=/mingw32/bin:/ucrt64/bin:/usr/bin
-cmake --preset windows-x86-legacy -DSAMP_CJ_MINGW32_BIN=C:/msys64/mingw32/bin
-cmake --build --preset build-windows-x86-legacy
+cmake --preset windows-x86-legacy
+cmake --build --preset windows-x86-legacy
 ```
 
-Example Windows x64 open.mp component (Developer PowerShell for Visual Studio):
+Run Windows open.mp presets from a Visual Studio developer shell and provide the SDK path:
 ```sh
-cmake --preset windows-x64-omp
-cmake --build --preset build-windows-x64-omp
+cmake --preset windows-x64-omp -DOMP_SDK=/path/to/open.mp-sdk
+cmake --build --preset windows-x64-omp
 ```
 
-Linux presets must be configured and built on Linux (or with a suitable Linux cross-toolchain/sysroot). Example:
+Linux presets must be configured and built on Linux, with the SDK path supplied for open.mp targets:
 ```sh
-cmake --preset linux-x64-omp
-cmake --build --preset build-linux-x64-omp
+cmake --preset linux-x64-omp -DOMP_SDK=/path/to/open.mp-sdk
+cmake --build --preset linux-x64-omp
+```
+
+The client project has no embedded SDK or game path. Supply MSBuild properties or environment variables:
+```powershell
+msbuild client/asi/samp-cj.vcxproj /p:Configuration="Release GTA-SA" /p:Platform=Win32 /p:PLUGIN_SDK_DIR="X:\path\to\plugin-sdk" /p:GTA_SA_DIR="X:\path\to\gta-sa"
 ```
 
 ## Current implementation status

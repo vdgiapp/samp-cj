@@ -12,9 +12,6 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/windows-x86-legacy",
       "toolchainFile": "${sourceDir}/cmake/toolchains/windows-x86-mingw.cmake",
-      "environment": {
-        "PATH": "C:\\msys64\\mingw32\\bin;$penv{PATH}"
-      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "ON",
@@ -39,9 +36,6 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/windows-x64-legacy",
       "toolchainFile": "${sourceDir}/cmake/toolchains/windows-x64-mingw.cmake",
-      "environment": {
-        "PATH": "C:\\msys64\\mingw64\\bin;$penv{PATH}"
-      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "ON",
@@ -81,8 +75,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
-        "SAMP_CJ_BUILD_OMP": "ON",
-        "SAMP_CJ_OMP_SDK_DIR": "${sourceDir}/../open.mp-sdk"
+        "SAMP_CJ_BUILD_OMP": "ON"
       }
     },
     {
@@ -106,8 +99,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
-        "SAMP_CJ_BUILD_OMP": "ON",
-        "SAMP_CJ_OMP_SDK_DIR": "${sourceDir}/../open.mp-sdk"
+        "SAMP_CJ_BUILD_OMP": "ON"
       }
     }
   ],

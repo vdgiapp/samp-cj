@@ -1,6 +1,10 @@
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
-set(CMAKE_C_COMPILER "C:/msys64/mingw64/bin/gcc.exe")
-set(CMAKE_CXX_COMPILER "C:/msys64/mingw64/bin/g++.exe")
-set(CMAKE_RC_COMPILER "C:/msys64/mingw64/bin/windres.exe")
-set(CMAKE_MAKE_PROGRAM "C:/msys64/mingw64/bin/ninja.exe" CACHE FILEPATH "" FORCE)
+
+find_program(SAMP_CJ_X64_GCC NAMES x86_64-w64-mingw32-gcc gcc REQUIRED)
+find_program(SAMP_CJ_X64_GXX NAMES x86_64-w64-mingw32-g++ g++ REQUIRED)
+find_program(SAMP_CJ_X64_WINDRES NAMES x86_64-w64-mingw32-windres windres REQUIRED)
+
+set(CMAKE_C_COMPILER "${SAMP_CJ_X64_GCC}" CACHE FILEPATH "" FORCE)
+set(CMAKE_CXX_COMPILER "${SAMP_CJ_X64_GXX}" CACHE FILEPATH "" FORCE)
+set(CMAKE_RC_COMPILER "${SAMP_CJ_X64_WINDRES}" CACHE FILEPATH "" FORCE)
