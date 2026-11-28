@@ -8,7 +8,9 @@ Hybrid GTA San Andreas client + SA-MP / open.mp server project for CJ appearance
 |---|---|---|
 | GTA SA Client Windows x86 | Visual Studio / MSVC + Plugin-SDK | `samp-cj.SA.asi` |
 | Legacy SA-MP Windows x86 | MinGW GCC + CMake/Ninja | `samp-cj-legacy.dll` |
+| Legacy SA-MP Windows x64 | MinGW GCC + CMake/Ninja | `samp-cj-legacy.dll` |
 | Legacy SA-MP Linux x86 | GCC + CMake/Ninja | `samp-cj-legacy.so` |
+| Legacy SA-MP Linux x64 | GCC + CMake/Ninja | `samp-cj-legacy.so` |
 | open.mp Windows x86 | MSVC + CMake | `samp-cj-omp.dll` |
 | open.mp Windows x64 | MSVC + CMake | `samp-cj-omp.dll` |
 | open.mp Linux x86 | GCC + CMake/Ninja | `samp-cj-omp.so` |
@@ -51,3 +53,5 @@ cmake --build --preset build-linux-x64-omp
 ## Current implementation status
 
 The project implements server-authoritative CJ state, validated snapshot/delta serialization, monotonic revisions, legacy SA-MP and open.mp broadcast adapters, and a receive-only client ASI. The client retains authoritative state across ped stream-out and reapplies it when a CJ ped becomes available or is recreated.
+
+Legacy x64 presets are buildable for compatibility testing, but the official SA-MP legacy server and its RakServer ABI are 32-bit. Use the native open.mp component for open.mp x86 and x64 servers.

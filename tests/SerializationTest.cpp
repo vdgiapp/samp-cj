@@ -143,14 +143,14 @@ static bool TestInvalidInputs()
 
     // Invalid non-ASCII character in torso texture.
     auto invalidAscii = validBuffer;
-    invalidAscii[12] = 0xFF;
+    invalidAscii[16] = 0xFF;
 
     success &= TestInvalidPayload(
         "Invalid ASCII", invalidAscii);
 
     // Texture name length exceeds 64 bytes.
     auto oversizedName = validBuffer;
-    oversizedName[11] = 65;
+    oversizedName[15] = 65;
 
     success &= TestInvalidPayload(
         "Oversized texture name", oversizedName);

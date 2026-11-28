@@ -82,6 +82,22 @@ static void* s_rakServer = nullptr;
 #include "samp_cj/protocol/DeltaSerialization.h"
 #include "samp_cj/server/ServerBroadcaster.h"
 
+static float CellToFloat(cell value)
+{
+    float result = 0.0f;
+    static_assert(sizeof(result) == sizeof(value), "float and cell must be 32-bit");
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+
+static cell FloatToCell(float value)
+{
+    cell result = 0;
+    static_assert(sizeof(result) == sizeof(value), "float and cell must be 32-bit");
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+
 static samp_cj::server::PlayerStateManager s_stateManager;
 static samp_cj::server::PlayerStateSynchronizer s_synchronizer(s_stateManager);
 static std::vector<samp_cj::server::PlayerId> s_connectedPlayers;
@@ -269,8 +285,8 @@ static cell AMX_NATIVE_CALL Native_CJ_SetBody(AMX* amx, cell* params)
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
 
     samp_cj::character::BodyState body;
-    body.fat = static_cast<std::uint16_t>(params[2]);
-    body.muscle = static_cast<std::uint16_t>(params[3]);
+    body.fat = CellToFloat(params[2]);
+    body.muscle = CellToFloat(params[3]);
 
     if (!s_stateManager.Has(playerId)) s_stateManager.Connect(playerId);
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
@@ -290,7 +306,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetFat(AMX* amx, cell* params)
     if (!state) return 0;
 
     samp_cj::character::BodyState body = state->body;
-    body.fat = static_cast<std::uint16_t>(params[2]);
+    body.fat = CellToFloat(params[2]);
 
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
 
@@ -309,7 +325,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetMuscle(AMX* amx, cell* params)
     if (!state) return 0;
 
     samp_cj::character::BodyState body = state->body;
-    body.muscle = static_cast<std::uint16_t>(params[2]);
+    body.muscle = CellToFloat(params[2]);
 
     if (!s_stateManager.UpdateBody(playerId, body)) return 0;
 
@@ -331,10 +347,10 @@ static cell AMX_NATIVE_CALL Native_CJ_GetBody(AMX* amx, cell* params)
     cell* muscleAddr = nullptr;
 
     if (s_amxGetAddr(amx, params[2], &fatAddr) == 0 && fatAddr)
-        *fatAddr = static_cast<cell>(state->body.fat);
+        *fatAddr = FloatToCell(state->body.fat);
 
     if (s_amxGetAddr(amx, params[3], &muscleAddr) == 0 && muscleAddr)
-        *muscleAddr = static_cast<cell>(state->body.muscle);
+        *muscleAddr = FloatToCell(state->body.muscle);
 
     return 1;
 }

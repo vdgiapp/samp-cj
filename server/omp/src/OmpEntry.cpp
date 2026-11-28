@@ -363,8 +363,8 @@ private:
 
         const auto playerId = static_cast<PlayerId>(params[1]);
         character::BodyState body;
-        body.fat    = static_cast<std::uint16_t>(params[2]);
-        body.muscle = static_cast<std::uint16_t>(params[3]);
+        body.fat    = amx_ctof(params[2]);
+        body.muscle = amx_ctof(params[3]);
 
         if (!s_instance->m_stateManager.Has(playerId))
             s_instance->m_stateManager.Connect(playerId);
@@ -386,7 +386,7 @@ private:
         if (!state) return 0;
 
         character::BodyState body = state->body;
-        body.fat = static_cast<std::uint16_t>(params[2]);
+        body.fat = amx_ctof(params[2]);
 
         if (!s_instance->m_stateManager.UpdateBody(playerId, body))
             return 0;
@@ -405,7 +405,7 @@ private:
         if (!state) return 0;
 
         character::BodyState body = state->body;
-        body.muscle = static_cast<std::uint16_t>(params[2]);
+        body.muscle = amx_ctof(params[2]);
 
         if (!s_instance->m_stateManager.UpdateBody(playerId, body))
             return 0;
@@ -429,9 +429,9 @@ private:
         cell* fatAddr = nullptr;
         cell* muscleAddr = nullptr;
         if (script->GetAddr(params[2], &fatAddr) == 0 && fatAddr)
-            *fatAddr = static_cast<cell>(state->body.fat);
+            *fatAddr = amx_ftoc(state->body.fat);
         if (script->GetAddr(params[3], &muscleAddr) == 0 && muscleAddr)
-            *muscleAddr = static_cast<cell>(state->body.muscle);
+            *muscleAddr = amx_ftoc(state->body.muscle);
 
         return 1;
     }

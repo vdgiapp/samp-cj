@@ -84,8 +84,8 @@ namespace samp_cj::client
             if (!clothesDesc) return false;
 
             auto* desc = static_cast<std::uint8_t*>(clothesDesc);
-            const float fat = static_cast<float>(body.fat);
-            const float muscle = static_cast<float>(body.muscle);
+            const float fat = body.fat;
+            const float muscle = body.muscle;
             std::memcpy(desc + 0x70, &fat, sizeof(float));
             std::memcpy(desc + 0x74, &muscle, sizeof(float));
 

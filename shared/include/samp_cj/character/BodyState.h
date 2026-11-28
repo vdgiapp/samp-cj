@@ -1,27 +1,29 @@
 
 #pragma once
 
-#include <cstdint>
+#include <cmath>
 
 namespace samp_cj::character
 {
     struct BodyState
     {
-        static constexpr std::uint16_t kMaxValue = 1000;
+        static constexpr float kMaxValue = 1000.0f;
 
         // GTA SA body stats.
-        std::uint16_t fat = 0;
-        std::uint16_t muscle = 0;
+        float fat = 0.0f;
+        float muscle = 0.0f;
 
-        constexpr bool IsValid() const
+        bool IsValid() const
         {
-            return fat <= kMaxValue && muscle <= kMaxValue;
+            return std::isfinite(fat) && std::isfinite(muscle) &&
+                fat >= 0.0f && muscle >= 0.0f &&
+                fat <= kMaxValue && muscle <= kMaxValue;
         }
 
         constexpr void Reset()
         {
-            fat = 0;
-            muscle = 0;
+            fat = 0.0f;
+            muscle = 0.0f;
         }
     };
 }

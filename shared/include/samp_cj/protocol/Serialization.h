@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,7 +17,7 @@ namespace samp_cj::protocol
     constexpr std::uint8_t kMaxModelNameLength = 64;
 
     constexpr std::size_t kPlayerCJStateMaxPayloadSize =
-        2 + 4 + 2 + 2 + 1 +
+        2 + 4 + 4 + 4 + 1 +
         character::kComponentCount *
             (1 + kMaxTextureNameLength + 1 + kMaxModelNameLength);
 
@@ -97,6 +98,14 @@ namespace samp_cj::protocol
             _data.push_back(static_cast<std::uint8_t>((value >> 24) & 0xFF));
         }
 
+        void WriteFloat(float value)
+        {
+            std::uint32_t bits = 0;
+            static_assert(sizeof(bits) == sizeof(value), "float must be 32-bit");
+            std::memcpy(&bits, &value, sizeof(bits));
+            WriteU32(bits);
+        }
+
         bool WriteString(const std::string &value, std::size_t maxLength)
         {
             if (value.size() > maxLength || value.size() > 255)
@@ -167,6 +176,15 @@ namespace samp_cj::protocol
             return true;
         }
 
+        bool ReadFloat(float &value)
+        {
+            std::uint32_t bits = 0;
+            if (!ReadU32(bits)) return false;
+            static_assert(sizeof(bits) == sizeof(value), "float must be 32-bit");
+            std::memcpy(&value, &bits, sizeof(value));
+            return true;
+        }
+
         bool ReadString(std::string &value, std::size_t maxLength)
         {
             std::uint8_t length = 0;
@@ -219,8 +237,8 @@ namespace samp_cj::protocol
         writer.WriteU16(kProtocolVersion);
         writer.WriteU32(state.revision);
 
-        writer.WriteU16(state.body.fat);
-        writer.WriteU16(state.body.muscle);
+        writer.WriteFloat(state.body.fat);
+        writer.WriteFloat(state.body.muscle);
 
         writer.WriteU8(static_cast<std::uint8_t>(character::kComponentCount));
 
@@ -255,8 +273,8 @@ namespace samp_cj::protocol
 
         if (!reader.ReadU16(version) ||
             !reader.ReadU32(temporary.revision) ||
-            !reader.ReadU16(temporary.body.fat) ||
-            !reader.ReadU16(temporary.body.muscle) ||
+            !reader.ReadFloat(temporary.body.fat) ||
+            !reader.ReadFloat(temporary.body.muscle) ||
             !reader.ReadU8(componentCount))
         {
             return false;

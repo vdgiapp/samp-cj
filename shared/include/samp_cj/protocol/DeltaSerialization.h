@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -13,7 +14,7 @@ namespace samp_cj::protocol
 {
     constexpr std::size_t kDeltaHeaderSize = 8;
 
-    constexpr std::size_t kDeltaBodyPayloadSize = 4;
+    constexpr std::size_t kDeltaBodyPayloadSize = 8;
 
     constexpr std::size_t kDeltaMaxComponentPayloadSize =
         1 + 1 + 64 + 1 + 64;
@@ -55,6 +56,14 @@ namespace samp_cj::protocol
                         )
                     );
                 }
+            }
+
+            void WriteFloat(float value)
+            {
+                std::uint32_t bits = 0;
+                static_assert(sizeof(bits) == sizeof(value), "float must be 32-bit");
+                std::memcpy(&bits, &value, sizeof(bits));
+                WriteUInt32(bits);
             }
 
             void WriteString(const std::string& value)
@@ -125,6 +134,15 @@ namespace samp_cj::protocol
                 return true;
             }
 
+            bool ReadFloat(float& value)
+            {
+                std::uint32_t bits = 0;
+                if (!ReadUInt32(bits)) return false;
+                static_assert(sizeof(bits) == sizeof(value), "float must be 32-bit");
+                std::memcpy(&value, &bits, sizeof(value));
+                return true;
+            }
+
             bool ReadString(std::string& value)
             {
                 std::uint8_t length = 0;
@@ -179,8 +197,8 @@ namespace samp_cj::protocol
 
         if (delta.HasBody())
         {
-            writer.WriteUInt16(delta.body.fat);
-            writer.WriteUInt16(delta.body.muscle);
+            writer.WriteFloat(delta.body.fat);
+            writer.WriteFloat(delta.body.muscle);
         }
 
         if (delta.HasAppearance())
@@ -263,8 +281,8 @@ namespace samp_cj::protocol
 
         if (delta.HasBody())
         {
-            if (!reader.ReadUInt16(delta.body.fat) ||
-                !reader.ReadUInt16(delta.body.muscle))
+            if (!reader.ReadFloat(delta.body.fat) ||
+                !reader.ReadFloat(delta.body.muscle))
             {
                 return false;
             }

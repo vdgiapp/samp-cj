@@ -59,11 +59,11 @@ native CJ_ResetAppearance(playerid);
 // Fat and muscle values: 0 - 1000
 // ============================================================
 
-native CJ_SetBody(playerid, fat, muscle);
-native CJ_SetFat(playerid, fat);
-native CJ_SetMuscle(playerid, muscle);
+native CJ_SetBody(playerid, Float:fat, Float:muscle);
+native CJ_SetFat(playerid, Float:fat);
+native CJ_SetMuscle(playerid, Float:muscle);
 
-native CJ_GetBody(playerid, &fat, &muscle);
+native CJ_GetBody(playerid, &Float:fat, &Float:muscle);
 native CJ_ResetBody(playerid);
 
 // ============================================================
@@ -88,7 +88,7 @@ native CJ_OnPlayerDisconnect(playerid);
 // ============================================================
 
 forward OnCJAppearanceChanged(playerid, E_CJ_COMPONENT_SLOT:slot);
-forward OnCJBodyChanged(playerid, fat, muscle);
+forward OnCJBodyChanged(playerid, Float:fat, Float:muscle);
 forward OnCJCharacterReset(playerid);
 
 // ============================================================
