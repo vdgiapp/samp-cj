@@ -1,7 +1,8 @@
 build/
 build-tests/
+build-tests-release/
 client/asi/bin/
 client/asi/obj/
 
-!.vscode/settings.json
 .kilo/
+.vscode/

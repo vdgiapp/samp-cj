@@ -51,7 +51,7 @@ public:
 
     SemanticVersion componentVersion() const override
     {
-        return SemanticVersion(0, 2, 0, 0);
+        return SemanticVersion(1, 0, 0, 0);
     }
 
     void onLoad(ICore* c) override
@@ -353,7 +353,10 @@ private:
             return 0;
 
         IPawnScript* script = s_instance->m_pawn->getScript(amx);
-        if (!script) return 0;
+        if (!script || params[2] < 0 ||
+            static_cast<std::size_t>(params[2]) >= character::kComponentCount ||
+            params[4] <= 0 || params[6] <= 0)
+            return 0;
 
         const auto playerId = static_cast<PlayerId>(params[1]);
         const auto slot     = static_cast<character::ComponentSlot>(params[2]);
@@ -377,7 +380,8 @@ private:
 
     static cell AMX_NATIVE_CALL Native_CJ_IsComponentEquipped(AMX* /*amx*/, const cell* params)
     {
-        if (!s_instance || params[0] < 2 * static_cast<cell>(sizeof(cell)))
+        if (!s_instance || params[0] < 2 * static_cast<cell>(sizeof(cell)) ||
+            params[2] < 0 || static_cast<std::size_t>(params[2]) >= character::kComponentCount)
             return 0;
 
         const auto playerId = static_cast<PlayerId>(params[1]);

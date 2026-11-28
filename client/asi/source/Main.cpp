@@ -2,9 +2,7 @@
 #define _WIN32_WINNT 0x0601
 
 #include <cstdint>
-#include <fstream>
 #include <memory>
-#include <sstream>
 #include <unordered_map>
 
 #include <Windows.h>
@@ -23,25 +21,6 @@
 
 namespace samp_cj::client
 {
-    inline void LogClientEvent(const char* message)
-    {
-        std::ofstream log("samp-cj.log", std::ios::app);
-        if (log) log << message << '\n';
-    }
-
-    inline void LogClientState(PlayerId playerId, const character::PlayerCJState& state, void* ped)
-    {
-        std::ostringstream message;
-        message << "apply player=" << playerId
-            << " revision=" << state.revision
-            << " ped=" << ped
-            << " torso=" << state.appearance.Get(character::ComponentSlot::Torso).textureName.c_str()
-            << '/' << state.appearance.Get(character::ComponentSlot::Torso).modelName.c_str()
-            << " fat=" << state.body.fat
-            << " muscle=" << state.body.muscle;
-        LogClientEvent(message.str().c_str());
-    }
-
     struct SampModuleInfo
     {
         HMODULE module = nullptr;
@@ -127,7 +106,6 @@ namespace samp_cj::client
             m_pedApplier = std::make_unique<ClientPedApplier>(*m_backend);
             m_stateManager = std::make_unique<ClientPlayerStateManager>();
             m_receiver = std::make_unique<CJNetworkReceiver>(*m_stateManager);
-            LogClientEvent("initialized");
         }
 
         // ---------------------------------------------------------
@@ -160,10 +138,7 @@ namespace samp_cj::client
             }
 
             if (rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
-            {
                 m_receiver->Register(rakClient);
-                LogClientEvent("rpc registered");
-            }
 
             m_lastNetGame = netGame;
             m_lastRakClient = rakClient;
@@ -200,7 +175,6 @@ namespace samp_cj::client
                 const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
                 if (m_pedApplier->Apply(handle, state) == PedApplyResult::Applied)
                 {
-                    LogClientState(playerId, state, ped);
                     applied.ped = ped;
                     applied.rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
                     applied.revision = state.revision;

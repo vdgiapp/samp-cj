@@ -51,7 +51,7 @@ native CJ_GetComponent(playerid, E_CJ_COMPONENT_SLOT:slot, texture[], textureSiz
 // Check whether a component is equipped.
 native CJ_IsComponentEquipped(playerid, E_CJ_COMPONENT_SLOT:slot);
 
-// Clear all appearance components.
+// Restore the default CJ outfit. Returns 1 only when state changes.
 native CJ_ResetAppearance(playerid);
 
 // ============================================================
@@ -70,13 +70,13 @@ native CJ_ResetBody(playerid);
 // Character natives
 // ============================================================
 
-// Reset appearance and body state.
+// Restore the default CJ outfit and reset body values to 0.0.
 native CJ_ResetCharacter(playerid);
 
 // Get current state revision.
 native CJ_GetRevision(playerid);
 
-// Request a full state refresh for this player.
+// Broadcast this player's authoritative full snapshot to all clients.
 native CJ_RefreshPlayer(playerid);
 
 // Internal lifecycle natives (auto-hooked below).

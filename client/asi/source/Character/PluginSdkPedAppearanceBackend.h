@@ -132,10 +132,12 @@ namespace samp_cj::client
             RpClump* workingTemplate = RpClumpClone(originalTemplate);
             if (!workingTemplate) return false;
 
-            const float oldFat = CStats::GetStatValue(STAT_FAT);
-            const float oldMuscle = CStats::GetStatValue(STAT_MUSCLE);
-            CStats::SetStatValue(STAT_FAT, desc->m_fFatStat);
-            CStats::SetStatValue(STAT_MUSCLE, desc->m_fMuscleStat);
+            float& globalFat = CStats::StatTypesFloat[STAT_FAT];
+            float& globalMuscle = CStats::StatTypesFloat[STAT_MUSCLE];
+            const float oldFat = globalFat;
+            const float oldMuscle = globalMuscle;
+            globalFat = desc->m_fFatStat;
+            globalMuscle = desc->m_fMuscleStat;
 
             modelInfo->m_pRwClump = workingTemplate;
             CClothes::ConstructPedModel(0, *desc, nullptr, false);
@@ -145,8 +147,8 @@ namespace samp_cj::client
             {
                 modelInfo->m_pRwClump = originalTemplate;
                 RpClumpDestroy(workingTemplate);
-                CStats::SetStatValue(STAT_FAT, oldFat);
-                CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
+                globalFat = oldFat;
+                globalMuscle = oldMuscle;
                 return false;
             }
 
@@ -166,8 +168,8 @@ namespace samp_cj::client
             modelInfo->DeleteRwObject();
             modelInfo->SetClump(originalTemplate);
 
-            CStats::SetStatValue(STAT_FAT, oldFat);
-            CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
+            globalFat = oldFat;
+            globalMuscle = oldMuscle;
 
             return true;
         }

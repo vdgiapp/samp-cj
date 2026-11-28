@@ -71,8 +71,8 @@ public OnPlayerCommandText(playerid, cmdtext[])
     if (!strcmp(cmdtext, "/cjhat", true)) return CJTestSetComponent(playerid, CJ_COMPONENT_HAT, "cowboy", "cowboy");
     if (!strcmp(cmdtext, "/cjextra", true)) return CJTestSetComponent(playerid, CJ_COMPONENT_EXTRA, "balaclava", "balaclava");
 
-    if (!strcmp(cmdtext, "/cjfat", true)) return CJTestResult(playerid, "CJ_SetFat", CJ_SetFat(playerid, 1000.0));
-    if (!strcmp(cmdtext, "/cjmuscle", true)) return CJTestResult(playerid, "CJ_SetMuscle", CJ_SetMuscle(playerid, 1000.0));
+    if (!strcmp(cmdtext, "/cjfat", true)) return CJTestResult(playerid, "CJ_SetBody fat", CJ_SetBody(playerid, 1000.0, 0.0));
+    if (!strcmp(cmdtext, "/cjmuscle", true)) return CJTestResult(playerid, "CJ_SetBody muscle", CJ_SetBody(playerid, 0.0, 1000.0));
     if (!strcmp(cmdtext, "/cjbody", true)) return CJTestResult(playerid, "CJ_SetBody", CJ_SetBody(playerid, 800.0, 200.0));
     if (!strcmp(cmdtext, "/cjlean", true)) return CJTestResult(playerid, "CJ_SetBody", CJ_SetBody(playerid, 0.0, 0.0));
 

@@ -255,8 +255,10 @@ static cell AMX_NATIVE_CALL Native_CJ_ClearComponent(AMX* amx, cell* params)
 // CJ_GetComponent(playerid, slot, texture[], textureSize, model[], modelSize)
 static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
 {
-    if (params[0] < 6 * sizeof(cell)) return 0;
-    if (!s_amxGetAddr) return 0;
+    if (params[0] < 6 * sizeof(cell) || !s_amxGetAddr || params[2] < 0 ||
+        static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount ||
+        params[4] <= 0 || params[6] <= 0)
+        return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     const auto slot = static_cast<samp_cj::character::ComponentSlot>(params[2]);
@@ -299,7 +301,9 @@ static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
 static cell AMX_NATIVE_CALL Native_CJ_IsComponentEquipped(AMX* amx, cell* params)
 {
     (void)amx;
-    if (params[0] < 2 * sizeof(cell)) return 0;
+    if (params[0] < 2 * sizeof(cell) || params[2] < 0 ||
+        static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount)
+        return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     const auto slot = static_cast<samp_cj::character::ComponentSlot>(params[2]);

@@ -1,15 +1,16 @@
 cmake_minimum_required(VERSION 3.21)
-project(samp_cj VERSION 0.2.0 LANGUAGES CXX)
+project(samp_cj VERSION 1.0.0 LANGUAGES CXX)
 
 option(SAMP_CJ_BUILD_LEGACY "Build legacy SA-MP plugin" ON)
 option(SAMP_CJ_BUILD_OMP "Build open.mp component" ON)
+option(SAMP_CJ_BUILD_TESTS "Build tests" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(NOT SAMP_CJ_BUILD_LEGACY AND NOT SAMP_CJ_BUILD_OMP)
-    message(FATAL_ERROR "Enable at least one server adapter.")
+if(NOT SAMP_CJ_BUILD_LEGACY AND NOT SAMP_CJ_BUILD_OMP AND NOT SAMP_CJ_BUILD_TESTS)
+    message(FATAL_ERROR "Enable at least one server adapter or tests.")
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -44,8 +45,6 @@ endif()
 
 message(STATUS "samp-cj server target: ${SAMP_CJ_PLATFORM}-${SAMP_CJ_ARCH}")
 
-# Tests
-option(SAMP_CJ_BUILD_TESTS "Build tests" OFF)
 if(SAMP_CJ_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

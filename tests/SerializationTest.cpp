@@ -192,7 +192,7 @@ static bool TestInvalidInputs()
 
 int main()
 {
-    std::cout << "=== Serialization v2 Tests ===\n";
+    std::cout << "=== Serialization Protocol v3 Tests ===\n";
 
     const bool roundTrip = TestRoundTrip();
     const bool invalidInputs = TestInvalidInputs();
