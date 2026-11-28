@@ -1,3 +1,7 @@
+if(WIN32 AND MINGW)
+    message(FATAL_ERROR "Windows open.mp components require MSVC because the component API uses the MSVC C++ ABI")
+endif()
+
 if(NOT TARGET OMP-SDK)
     set(SAMP_CJ_OMP_SDK_DIR "D:/Projects/gtasa/open.mp-sdk" CACHE PATH "Path to open.mp-sdk")
     if(EXISTS "${SAMP_CJ_OMP_SDK_DIR}/CMakeLists.txt")
@@ -13,9 +17,6 @@ endif()
 add_library(samp-cj-omp MODULE src/OmpEntry.cpp)
 target_include_directories(samp-cj-omp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(samp-cj-omp PRIVATE samp-cj-shared OMP-SDK)
-if(MINGW)
-    target_link_options(samp-cj-omp PRIVATE -static-libgcc -static-libstdc++ -static)
-endif()
 set_target_properties(samp-cj-omp PROPERTIES
     PREFIX ""
     OUTPUT_NAME "samp-cj-omp"

@@ -21,9 +21,9 @@
     {
       "name": "windows-x86-omp",
       "displayName": "OMP windows x86",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/windows-x86-omp",
-      "toolchainFile": "${sourceDir}/cmake/toolchains/windows-x86-mingw.cmake",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/windows-x86-omp-msvc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
@@ -45,9 +45,9 @@
     {
       "name": "windows-x64-omp",
       "displayName": "OMP windows x64",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/windows-x64-omp",
-      "toolchainFile": "${sourceDir}/cmake/toolchains/windows-x64-mingw.cmake",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows-x64-omp-msvc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "SAMP_CJ_BUILD_LEGACY": "OFF",
@@ -110,7 +110,8 @@
     },
     {
       "name": "windows-x86-omp",
-      "configurePreset": "windows-x86-omp"
+      "configurePreset": "windows-x86-omp",
+      "configuration": "Release"
     },
     {
       "name": "windows-x64-legacy",
@@ -118,7 +119,8 @@
     },
     {
       "name": "windows-x64-omp",
-      "configurePreset": "windows-x64-omp"
+      "configurePreset": "windows-x64-omp",
+      "configuration": "Release"
     },
     {
       "name": "linux-x86-legacy",

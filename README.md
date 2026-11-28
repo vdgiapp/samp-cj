@@ -2,17 +2,15 @@
 
 Hybrid GTA San Andreas client + SA-MP / open.mp server project for CJ appearance and body synchronization.
 
-## Build matrix: 9 targets
+## Build matrix
 
 | Target | Toolchain | Output |
 |---|---|---|
 | GTA SA Client Windows x86 | Visual Studio / MSVC + Plugin-SDK | `samp-cj.SA.asi` |
 | Legacy SA-MP Windows x86 | MinGW GCC + CMake/Ninja | `samp-cj-legacy.dll` |
-| Legacy SA-MP Windows x64 | MinGW GCC + CMake/Ninja | `samp-cj-legacy.dll` |
 | Legacy SA-MP Linux x86 | GCC + CMake/Ninja | `samp-cj-legacy.so` |
-| Legacy SA-MP Linux x64 | GCC + CMake/Ninja | `samp-cj-legacy.so` |
-| open.mp Windows x86 | MinGW GCC + CMake/Ninja | `samp-cj-omp.dll` |
-| open.mp Windows x64 | MinGW GCC + CMake/Ninja | `samp-cj-omp.dll` |
+| open.mp Windows x86 | MSVC + CMake | `samp-cj-omp.dll` |
+| open.mp Windows x64 | MSVC + CMake | `samp-cj-omp.dll` |
 | open.mp Linux x86 | GCC + CMake/Ninja | `samp-cj-omp.so` |
 | open.mp Linux x64 | GCC + CMake/Ninja | `samp-cj-omp.so` |
 
@@ -24,7 +22,8 @@ The client is intentionally separate from CMake server builds. Open `client/asi/
 
 - CMake 3.21+
 - Ninja
-- MinGW-w64 GCC for Windows targets
+- MinGW-w64 GCC for the Windows legacy target
+- MSVC for Windows open.mp targets because the component API crosses a C++ ABI boundary
 - Native GCC/G++ for Linux targets
 - Linux x86 additionally requires multilib (`gcc-multilib`, `g++-multilib`, `libc6-dev-i386`).
 
@@ -37,7 +36,7 @@ cmake --preset windows-x86-legacy -DSAMP_CJ_MINGW32_BIN=C:/msys64/mingw32/bin
 cmake --build --preset build-windows-x86-legacy
 ```
 
-Example Windows x64 open.mp component (UCRT64):
+Example Windows x64 open.mp component (Developer PowerShell for Visual Studio):
 ```sh
 cmake --preset windows-x64-omp
 cmake --build --preset build-windows-x64-omp
