@@ -478,20 +478,19 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
     if (params[0] < sizeof(cell)) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
-    if (s_stateManager.Connect(playerId))
-    {
-        s_connectedPlayers.push_back(playerId);
-    }
+    if (!s_stateManager.Connect(playerId)) return 1;
+    s_connectedPlayers.push_back(playerId);
 
-    // Send existing players' snapshots to the newly connected player.
     std::vector<std::uint8_t> snapshot;
-    for (samp_cj::server::PlayerId otherId : s_connectedPlayers)
+    s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId otherId, const samp_cj::character::PlayerCJState&)
     {
+        if (otherId == playerId) return;
         if (s_synchronizer.BuildSnapshot(otherId, snapshot))
-        {
             samp_cj::server::ServerBroadcaster::SendSnapshotTo(playerId, otherId, snapshot);
-        }
-    }
+    });
+
+    if (s_synchronizer.BuildSnapshot(playerId, snapshot))
+        samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
 
     return 1;
 }

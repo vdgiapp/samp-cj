@@ -122,17 +122,16 @@ public:
 
         if (!m_core) return;
 
-        // Send existing players' snapshots to the newly connected player.
         std::vector<std::uint8_t> snapshot;
-        for (IPlayer* other : m_core->getPlayers().players())
+        m_stateManager.ForEachPlayer([&](PlayerId otherId, const character::PlayerCJState&)
         {
-            if (!other) continue;
-            const PlayerId otherId = static_cast<PlayerId>(other->getID());
+            if (otherId == playerId) return;
             if (m_synchronizer.BuildSnapshot(otherId, snapshot))
-            {
                 ServerBroadcaster::SendSnapshotTo(playerId, otherId, snapshot);
-            }
-        }
+        });
+
+        if (m_synchronizer.BuildSnapshot(playerId, snapshot))
+            ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
     }
 
     void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason /*reason*/) override

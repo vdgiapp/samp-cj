@@ -259,6 +259,13 @@ namespace samp_cj::server
             return true;
         }
 
+        template <typename Visitor>
+        void ForEachPlayer(Visitor&& visitor) const
+        {
+            for (const auto& entry : m_states)
+                visitor(entry.first, entry.second);
+        }
+
         std::size_t GetPlayerCount() const
         {
             return m_states.size();

@@ -75,7 +75,6 @@ namespace samp_cj::client
             void* ped = nullptr;
             void* rwObject = nullptr;
             std::uint32_t revision = 0;
-            std::uint32_t verifyFrames = 0;
             bool applied = false;
         };
 
@@ -190,15 +189,13 @@ namespace samp_cj::client
                 {
                     applied.ped = nullptr;
                     applied.rwObject = nullptr;
-                    applied.verifyFrames = 0;
                     applied.applied = false;
                     return;
                 }
 
                 void* rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
                 const bool stable = applied.applied && applied.ped == ped && applied.rwObject == rwObject && applied.revision == state.revision;
-                if (stable && applied.verifyFrames == 0)
-                    return;
+                if (stable) return;
 
                 const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
                 if (m_pedApplier->Apply(handle, state) == PedApplyResult::Applied)
@@ -206,11 +203,6 @@ namespace samp_cj::client
                     LogClientState(playerId, state, ped);
                     applied.ped = ped;
                     applied.rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
-                    if (applied.revision != state.revision || applied.ped != ped)
-                        applied.verifyFrames = 30;
-                    else if (applied.verifyFrames > 0)
-                        --applied.verifyFrames;
-
                     applied.revision = state.revision;
                     applied.applied = true;
                 }

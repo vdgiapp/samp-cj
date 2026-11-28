@@ -125,17 +125,17 @@ namespace samp_cj::client
                 : nullptr;
             if (!playerPed || !desc) return false;
 
-            const float oldFat = CStats::GetStatValue(STAT_FAT);
-            const float oldMuscle = CStats::GetStatValue(STAT_MUSCLE);
-            CStats::SetStatValue(STAT_FAT, desc->m_fFatStat);
-            CStats::SetStatValue(STAT_MUSCLE, desc->m_fMuscleStat);
-
             auto* modelInfo = reinterpret_cast<CClumpModelInfo*>(CModelInfo::GetModelInfo(0));
             if (!modelInfo || !modelInfo->m_pRwClump) return false;
 
             RpClump* originalTemplate = modelInfo->m_pRwClump;
             RpClump* workingTemplate = RpClumpClone(originalTemplate);
             if (!workingTemplate) return false;
+
+            const float oldFat = CStats::GetStatValue(STAT_FAT);
+            const float oldMuscle = CStats::GetStatValue(STAT_MUSCLE);
+            CStats::SetStatValue(STAT_FAT, desc->m_fFatStat);
+            CStats::SetStatValue(STAT_MUSCLE, desc->m_fMuscleStat);
 
             modelInfo->m_pRwClump = workingTemplate;
             CClothes::ConstructPedModel(0, *desc, nullptr, false);
@@ -145,6 +145,8 @@ namespace samp_cj::client
             {
                 modelInfo->m_pRwClump = originalTemplate;
                 RpClumpDestroy(workingTemplate);
+                CStats::SetStatValue(STAT_FAT, oldFat);
+                CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
                 return false;
             }
 
@@ -164,11 +166,8 @@ namespace samp_cj::client
             modelInfo->DeleteRwObject();
             modelInfo->SetClump(originalTemplate);
 
-            if (!handle.IsLocal())
-            {
-                CStats::SetStatValue(STAT_FAT, oldFat);
-                CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
-            }
+            CStats::SetStatValue(STAT_FAT, oldFat);
+            CStats::SetStatValue(STAT_MUSCLE, oldMuscle);
 
             return true;
         }
