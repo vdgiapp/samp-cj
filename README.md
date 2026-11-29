@@ -1,4 +1,6 @@
-# samp-cj v1.0.1
+# SAMP CJ
+[![GitHub release](https://img.shields.io/github/v/release/vdgiapp/samp-cj)](https://github.com/vdgiapp/samp-cj/releases)
+[![](https://img.shields.io/github/release-date/vdgiapp/samp-cj.svg)](https://github.com/vdgiapp/samp-cj/releases)
 
 Server-authoritative CJ appearance and body synchronization for SA-MP and open.mp.
 
