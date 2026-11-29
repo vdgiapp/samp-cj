@@ -91,26 +91,6 @@ All connected viewers need the client ASI to render the extra CJ state. A player
 - Native server adapters for official legacy SA-MP and open.mp.
 - Pawn natives, callbacks, lifecycle integration, and a detailed test filterscript.
 
-## Architecture
-
-```text
-Pawn gamemode / filterscript
-        |
-        | validated native mutation
-        v
-Authoritative server state + revision
-        |
-        | snapshot / delta RPC (reliable ordered)
-        v
-Receive-only client state cache
-        |
-        | ped stream/recreate detection
-        v
-GTA SA per-ped CJ clump
-```
-
-Only successful state changes increment the revision. Invalid or unchanged mutations return `0` and do not broadcast. The client rejects invalid and stale state.
-
 ## How synchronization works
 
 1. A Pawn script calls a `CJ_*` mutation native.
@@ -133,9 +113,7 @@ Appearance is stored independently from the live GTA ped. Respawn, stream-out, o
 
 The project intentionally does not scan client files, enforce installation, download clothing assets, or add custom models. It synchronizes names already present in the standard GTA SA CJ clothing system.
 
-## Compatibility
-
-### Client
+## Compatibility client
 
 - Windows x86 only.
 - GTA San Andreas 1.0 US.
@@ -148,7 +126,7 @@ The project intentionally does not scan client files, enforce installation, down
 
 Unknown or modified `samp.dll` builds are not initialized because memory offsets are version-specific.
 
-### Server
+## Compatibility server
 
 | Target | Release output |
 |---|---|
@@ -178,35 +156,35 @@ Paths are not embedded. Supply `OMP_SDK`, `PLUGIN_SDK_DIR`, and optionally `GTA_
 
 ## Build server adapters
 
-List available presets:
+- List available presets:
 
 ```sh
 cmake --list-presets
 cmake --list-presets=build
 ```
 
-Legacy Windows x86 from a shell with matching MinGW and Ninja on `PATH`:
+- Legacy Windows x86 from a shell with matching MinGW and Ninja on `PATH`:
 
 ```sh
 cmake --preset windows-x86-legacy
 cmake --build --preset windows-x86-legacy
 ```
 
-open.mp Windows x86:
+- open.mp Windows x86:
 
 ```sh
 cmake --preset windows-x86-omp -DOMP_SDK=X:/path/to/open.mp-sdk
 cmake --build --preset windows-x86-omp
 ```
 
-open.mp Windows x64:
+- open.mp Windows x64:
 
 ```sh
 cmake --preset windows-x64-omp -DOMP_SDK=X:/path/to/open.mp-sdk
 cmake --build --preset windows-x64-omp
 ```
 
-Linux examples:
+- Linux examples:
 
 ```sh
 cmake --preset linux-x86-legacy
@@ -216,7 +194,7 @@ cmake --preset linux-x64-omp -DOMP_SDK=/path/to/open.mp-sdk
 cmake --build --preset linux-x64-omp
 ```
 
-Server artifacts are written under:
+- Server artifacts are written under:
 
 ```text
 build/artifacts/legacy/<platform>-<arch>/
@@ -230,10 +208,7 @@ Visual Studio generators add a `Release/` directory.
 Open `client/asi/samp-cj.slnx`, or build directly:
 
 ```powershell
-msbuild client/asi/samp-cj.vcxproj /m /t:Rebuild `
-  /p:Configuration="Release GTA-SA" /p:Platform=Win32 `
-  /p:PLUGIN_SDK_DIR="X:\path\to\plugin-sdk" `
-  /p:GTA_SA_DIR="X:\path\to\gta-sa"
+msbuild client/asi/samp-cj.vcxproj /m /t:Rebuild /p:Configuration="Release GTA-SA" /p:Platform=Win32 /p:PLUGIN_SDK_DIR="X:\path\to\plugin-sdk" /p:GTA_SA_DIR="X:\path\to\gta-sa"
 ```
 
 Output:
@@ -246,25 +221,25 @@ client/asi/bin/GTA-SA/Release/samp-cj.asi
 
 ### Client
 
-Copy `samp-cj.asi` into the GTA SA directory or its ASI loader's `scripts` directory. Every client that must render synchronized CJ state needs this ASI.
+- Copy `samp-cj.asi` into the GTA SA directory or its ASI loader's `scripts` directory. Every client that must render synchronized CJ state needs this ASI.
 
 ### open.mp
 
-Copy the matching `samp-cj-omp.dll` or `samp-cj-omp.so` into the server `components` directory. Do not also load the legacy plugin.
+- Copy the matching `samp-cj-omp.dll` or `samp-cj-omp.so` into the server `components` directory. Do not also load the legacy plugin.
 
 ### Official legacy SA-MP
 
-Copy the matching x86 `samp-cj-legacy.dll` or `samp-cj-legacy.so` into `plugins`, then add `samp-cj-legacy` to the legacy plugin list.
+- Copy the matching x86 `samp-cj-legacy.dll` or `samp-cj-legacy.so` into `plugins`, then add `samp-cj-legacy` to the legacy plugin list.
 
 ### Pawn
 
-Copy `server/samp-cj.inc` into the Pawn compiler include directory and add:
+- Copy `server/samp-cj.inc` into the Pawn compiler include directory and add:
 
 ```pawn
 #include <samp-cj>
 ```
 
-The include chains `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect` to internal lifecycle natives. Spawn refreshes authoritative snapshots after SA-MP/open.mp has recreated visual peds.
+- The include chains `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect` to internal lifecycle natives. Spawn refreshes authoritative snapshots after SA-MP/open.mp has recreated visual peds.
 
 ## Pawn API
 
@@ -309,23 +284,6 @@ forward OnCJBodyChanged(playerid, Float:fat, Float:muscle);
 forward OnCJCharacterReset(playerid);
 ```
 
-## Test filterscript
-
-`server/test.pwn` is a development filterscript, not required in production. Compile it with `server` and the open.mp include directory in the include path. Load it as `filterscripts/samp-cj-test`, then use `/cjhelp` for individual commands covering every component, fat, muscle, reset, clear, dump, and refresh.
-
-## Tests
-
-```sh
-cmake -S . -B build-tests -G Ninja \
-  -DSAMP_CJ_BUILD_LEGACY=OFF \
-  -DSAMP_CJ_BUILD_OMP=OFF \
-  -DSAMP_CJ_BUILD_TESTS=ON
-cmake --build build-tests
-ctest --test-dir build-tests --output-on-failure
-```
-
-The suite covers serialization, deltas, revisions, server state management/synchronization, client state management, and ped application behavior.
-
 ## Operational notes and limitations
 
 - The feature is visible only on CJ model `0`; scripts remain responsible for calling `SetPlayerSkin(playerid, 0)` when appropriate.
@@ -336,65 +294,6 @@ The suite covers serialization, deltas, revisions, server state management/synch
 - Body/model rebuilding is more expensive than ordinary skin switching. Avoid changing many components every frame.
 - Legacy SA-MP uses an internal RakServer ABI and is released only for x86. Its v1.0.1 lifecycle refresh is broadcast-only because targeted RakServer delivery is not ABI-safe across supported legacy builds. open.mp should use the native component.
 - v1.0.1 has no capability handshake, automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper.
-
-## Troubleshooting
-
-### Natives work, but appearance does not change
-
-- Confirm the player's server skin is `0`.
-- Confirm the viewer installed the Release `samp-cj.asi` and that an ASI loader loads it.
-- Confirm the viewer uses one of the supported `samp.dll` builds.
-- Confirm client and server come from the same release/protocol version.
-- Verify texture and model names against GTA SA clothing data.
-
-### New players do not see an older state
-
-Use matching v1.0.1 client/server builds and ensure player lifecycle hooks from `samp-cj.inc` are not bypassed. The include must be compiled into the script that owns `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect`.
-
-### open.mp crashes while loading the Windows component
-
-Build Windows open.mp components with MSVC, not MinGW. The open.mp component API crosses a C++ ABI boundary.
-
-### Legacy plugin fails under open.mp
-
-Do not load the legacy binary through `pawn.legacy_plugins`. Copy and use the native `samp-cj-omp` component instead.
-
-## v1.0.1 release contents
-
-Recommended manual release package:
-
-```text
-README.md
-LICENSE
-server/samp-cj.inc
-server/test.pwn
-client/samp-cj.asi
-server/<platform>/samp-cj-omp.{dll,so}
-server/<platform>/samp-cj-legacy.{dll,so}
-```
-
-Do not ship legacy x64 builds as officially supported artifacts.
-
-## v1.0.1 release notes
-
-### Summary
-
-Maintenance release fixing legacy SA-MP transport and visual lifecycle synchronization discovered after v1.0.0.
-
-### Fixes
-
-- Delays legacy RakServer resolution until the server initializes it.
-- Uses the verified reliable-ordered legacy RPC value.
-- Removes ABI-unsafe targeted legacy RPC delivery that could crash on player connect.
-- Uses safe broadcast snapshots for legacy late-join/spawn refreshes.
-- Refreshes authoritative visuals after spawn and forces client reapplication even when the revision is unchanged.
-- Detects clothes/body descriptors overwritten by SA-MP and rebuilds the per-ped visual state.
-- Prevents mutation natives from creating state for unknown players.
-- Removes unused legacy ABI/state code and local Visual Studio user settings.
-
-### Compatibility
-
-The wire protocol remains version 3. Client and server v1.0.1 should be deployed together. Legacy server binaries from v1.0.0 must be replaced.
 
 ## License
 
