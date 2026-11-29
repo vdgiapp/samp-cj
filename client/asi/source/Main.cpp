@@ -105,7 +105,10 @@ namespace samp_cj::client
             m_backend = std::make_unique<PluginSdkPedAppearanceBackend>(m_sampApi);
             m_pedApplier = std::make_unique<ClientPedApplier>(*m_backend);
             m_stateManager = std::make_unique<ClientPlayerStateManager>();
-            m_receiver = std::make_unique<CJNetworkReceiver>(*m_stateManager);
+            m_receiver = std::make_unique<CJNetworkReceiver>(*m_stateManager, [this](PlayerId playerId)
+            {
+                m_appliedStates.erase(playerId);
+            });
         }
 
         // ---------------------------------------------------------
@@ -169,10 +172,10 @@ namespace samp_cj::client
                 }
 
                 void* rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
-                const bool stable = applied.applied && applied.ped == ped && applied.rwObject == rwObject && applied.revision == state.revision;
-                if (stable) return;
-
                 const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
+                const bool stable = applied.applied && applied.ped == ped && applied.rwObject == rwObject && applied.revision == state.revision;
+                if (stable && m_backend->MatchesState(handle, state)) return;
+
                 if (m_pedApplier->Apply(handle, state) == PedApplyResult::Applied)
                 {
                     applied.ped = ped;

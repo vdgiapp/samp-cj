@@ -198,6 +198,16 @@ static void DispatchBodyChanged(samp_cj::server::PlayerId playerId)
         FloatToCell(state->body.muscle)});
 }
 
+static void SynchronizePlayer(samp_cj::server::PlayerId targetId)
+{
+    std::vector<std::uint8_t> snapshot;
+    s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId otherId, const samp_cj::character::PlayerCJState&)
+    {
+        if (s_synchronizer.BuildSnapshot(otherId, snapshot))
+            samp_cj::server::ServerBroadcaster::SendSnapshotTo(targetId, otherId, snapshot);
+    });
+}
+
 static void BroadcastDelta(samp_cj::server::PlayerId playerId)
 {
     const auto* pending = s_stateManager.FindPendingDelta(playerId);
@@ -490,20 +500,29 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
     if (params[0] < sizeof(cell)) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
-    if (!s_stateManager.Connect(playerId)) return 1;
-    s_connectedPlayers.push_back(playerId);
+    if (s_stateManager.Connect(playerId))
+        s_connectedPlayers.push_back(playerId);
+
+    SynchronizePlayer(playerId);
 
     std::vector<std::uint8_t> snapshot;
-    s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId otherId, const samp_cj::character::PlayerCJState&)
-    {
-        if (otherId == playerId) return;
-        if (s_synchronizer.BuildSnapshot(otherId, snapshot))
-            samp_cj::server::ServerBroadcaster::SendSnapshotTo(playerId, otherId, snapshot);
-    });
-
     if (s_synchronizer.BuildSnapshot(playerId, snapshot))
         samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
 
+    return 1;
+}
+
+// CJ_OnPlayerSpawn(playerid)
+static cell AMX_NATIVE_CALL Native_CJ_OnPlayerSpawn(AMX* amx, cell* params)
+{
+    (void)amx;
+    if (params[0] < sizeof(cell)) return 0;
+
+    const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
+    if (!s_stateManager.Has(playerId)) return 0;
+
+    SynchronizePlayer(playerId);
+    BroadcastSnapshot(playerId);
     return 1;
 }
 
@@ -544,6 +563,7 @@ static const AMX_NATIVE_INFO kNatives[] =
     {"CJ_GetRevision", Native_CJ_GetRevision},
     {"CJ_RefreshPlayer", Native_CJ_RefreshPlayer},
     {"CJ_OnPlayerConnect", Native_CJ_OnPlayerConnect},
+    {"CJ_OnPlayerSpawn", Native_CJ_OnPlayerSpawn},
     {"CJ_OnPlayerDisconnect", Native_CJ_OnPlayerDisconnect},
 
     {nullptr, nullptr}

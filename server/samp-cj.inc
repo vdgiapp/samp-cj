@@ -81,6 +81,7 @@ native CJ_RefreshPlayer(playerid);
 
 // Internal lifecycle natives (auto-hooked below).
 native CJ_OnPlayerConnect(playerid);
+native CJ_OnPlayerSpawn(playerid);
 native CJ_OnPlayerDisconnect(playerid);
 
 // ============================================================
@@ -118,6 +119,25 @@ public OnPlayerConnect(playerid)
 #define OnPlayerConnect CJ_OnPlayerConnect_Chain
 #if defined CJ_OnPlayerConnect_Chain
     forward CJ_OnPlayerConnect_Chain(playerid);
+#endif
+
+public OnPlayerSpawn(playerid)
+{
+    CJ_OnPlayerSpawn(playerid);
+    #if defined CJ_OnPlayerSpawn_Chain
+        return CJ_OnPlayerSpawn_Chain(playerid);
+    #else
+        return 1;
+    #endif
+}
+#if defined _ALS_OnPlayerSpawn
+    #undef OnPlayerSpawn
+#else
+    #define _ALS_OnPlayerSpawn
+#endif
+#define OnPlayerSpawn CJ_OnPlayerSpawn_Chain
+#if defined CJ_OnPlayerSpawn_Chain
+    forward CJ_OnPlayerSpawn_Chain(playerid);
 #endif
 
 public OnPlayerDisconnect(playerid, reason)

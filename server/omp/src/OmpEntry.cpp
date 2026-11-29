@@ -28,6 +28,7 @@ namespace samp_cj::server::omp
 class OmpCJComponent final
     : public IComponent
     , public PlayerConnectEventHandler
+    , public PlayerSpawnEventHandler
     , public PawnEventHandler
 {
 public:
@@ -63,6 +64,7 @@ public:
         if (m_core)
         {
             m_core->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
+            m_core->getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
             m_core->logLn(LogLevel::Message, "[samp-cj] open.mp component loaded.");
         }
     }
@@ -102,6 +104,7 @@ public:
         if (m_core)
         {
             m_core->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
+            m_core->getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
             m_core = nullptr;
         }
         delete this;
@@ -139,6 +142,12 @@ public:
         m_stateManager.Disconnect(static_cast<PlayerId>(player.getID()));
     }
 
+    void onPlayerSpawn(IPlayer& player) override
+    {
+        SynchronizePlayer(static_cast<PlayerId>(player.getID()));
+        BroadcastSnapshot(static_cast<PlayerId>(player.getID()));
+    }
+
     // -----------------------------------------------------------------
     // PawnEventHandler
     // -----------------------------------------------------------------
@@ -166,6 +175,7 @@ public:
             { "CJ_GetRevision",         &Native_CJ_GetRevision },
             { "CJ_RefreshPlayer",       &Native_CJ_RefreshPlayer },
             { "CJ_OnPlayerConnect",     &Native_CJ_OnPlayerConnect },
+            { "CJ_OnPlayerSpawn",       &Native_CJ_OnPlayerSpawn },
             { "CJ_OnPlayerDisconnect",  &Native_CJ_OnPlayerDisconnect },
         };
 
@@ -227,6 +237,16 @@ private:
     // -----------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------
+
+    void SynchronizePlayer(PlayerId targetId) const
+    {
+        std::vector<std::uint8_t> snapshot;
+        m_stateManager.ForEachPlayer([&](PlayerId otherId, const character::PlayerCJState&)
+        {
+            if (m_synchronizer.BuildSnapshot(otherId, snapshot))
+                ServerBroadcaster::SendSnapshotTo(targetId, otherId, snapshot);
+        });
+    }
 
     void BroadcastSnapshot(PlayerId playerId) const
     {
@@ -557,6 +577,18 @@ private:
 
         const auto playerId = static_cast<PlayerId>(params[1]);
         s_instance->m_stateManager.Connect(playerId);
+        return 1;
+    }
+
+    static cell AMX_NATIVE_CALL Native_CJ_OnPlayerSpawn(AMX* /*amx*/, const cell* params)
+    {
+        if (!s_instance || params[0] < static_cast<cell>(sizeof(cell)))
+            return 0;
+
+        const auto playerId = static_cast<PlayerId>(params[1]);
+        if (!s_instance->m_stateManager.Has(playerId)) return 0;
+        s_instance->SynchronizePlayer(playerId);
+        s_instance->BroadcastSnapshot(playerId);
         return 1;
     }
 

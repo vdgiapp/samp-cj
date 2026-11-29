@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 #include "CJPacketIds.h"
@@ -42,7 +43,9 @@ namespace samp_cj::client
     class CJNetworkReceiver
     {
         public:
-        explicit CJNetworkReceiver(ClientPlayerStateManager& stateManager) : m_stateManager(stateManager)
+        CJNetworkReceiver(ClientPlayerStateManager& stateManager, std::function<void(PlayerId)> stateAccepted) :
+            m_stateManager(stateManager),
+            m_stateAccepted(std::move(stateAccepted))
         {
         }
 
@@ -96,6 +99,7 @@ namespace samp_cj::client
 
         private:
         ClientPlayerStateManager& m_stateManager;
+        std::function<void(PlayerId)> m_stateAccepted;
 
         void* m_rakClient = nullptr;
         bool m_registered = false;
@@ -139,7 +143,9 @@ namespace samp_cj::client
             character::PlayerCJState state{};
             if (!protocol::DeserializePlayerCJState(payload, state)) return;
 
-            m_stateManager.ApplySnapshot(static_cast<PlayerId>(playerId), state);
+            const auto id = static_cast<PlayerId>(playerId);
+            if (m_stateManager.ApplySnapshot(id, state) == StateApplyResult::Accepted && m_stateAccepted)
+                m_stateAccepted(id);
         }
 
         void HandleDelta(RPCParameters* rpc)
@@ -158,7 +164,9 @@ namespace samp_cj::client
             character::PlayerCJDelta delta{};
             if (!protocol::DeserializePlayerCJDelta(payload, delta)) return;
 
-            m_stateManager.ApplyDelta(static_cast<PlayerId>(playerId), delta);
+            const auto id = static_cast<PlayerId>(playerId);
+            if (m_stateManager.ApplyDelta(id, delta) == StateApplyResult::Accepted && m_stateAccepted)
+                m_stateAccepted(id);
         }
     };
 

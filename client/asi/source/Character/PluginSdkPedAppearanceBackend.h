@@ -117,6 +117,29 @@ namespace samp_cj::client
             return true;
         }
 
+        bool MatchesState(PedHandle handle, const character::PlayerCJState& state) const
+        {
+            auto* desc = reinterpret_cast<CPedClothesDesc*>(GetClothesDesc(handle));
+            if (!desc || desc->m_fFatStat != state.body.fat || desc->m_fMuscleStat != state.body.muscle)
+                return false;
+
+            for (std::size_t i = 0; i < character::kComponentCount; ++i)
+            {
+                const int texturePart = static_cast<int>(i);
+                const int modelPart = TextureToModelPart(texturePart);
+                const auto& component = state.appearance.components[i];
+                const char* texture = component.IsEquipped() ? component.textureName.c_str() : DefaultTexture(texturePart);
+                const char* model = component.IsEquipped() ? component.modelName.c_str() : DefaultModel(texturePart);
+
+                if (desc->m_anTextureKeys[texturePart] != HashOrZero(texture))
+                    return false;
+                if (modelPart >= 0 && desc->m_anModelKeys[modelPart] != HashOrZero(model))
+                    return false;
+            }
+
+            return true;
+        }
+
         bool RebuildPed(PedHandle handle) override
         {
             CPlayerPed* playerPed = handle.IsLocal() ? FindPlayerPed() : GetPlayerPed(handle);
