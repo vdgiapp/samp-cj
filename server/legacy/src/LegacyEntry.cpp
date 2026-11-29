@@ -75,6 +75,7 @@ static std::vector<AMX*> s_loadedAmxs;
 // -----------------------------------------------------------------
 
 static void** s_pluginData = nullptr;
+static get_rak_server_t s_getRakServer = nullptr;
 static void* s_rakServer = nullptr;
 
 // -----------------------------------------------------------------
@@ -139,13 +140,20 @@ static std::vector<samp_cj::server::PlayerId> s_connectedPlayers;
 // ODR definition for the extern declared in ServerBroadcaster.h
 samp_cj::server::SendRpcFn samp_cj::server::g_sendRpcFn = nullptr;
 
+static bool EnsureRakServer()
+{
+    if (!s_rakServer && s_getRakServer)
+        s_rakServer = s_getRakServer();
+    return s_rakServer != nullptr;
+}
+
 static void SendRpcImpl(
     int rpcId,
     std::uint16_t targetPlayerId,
     const std::uint8_t* data,
     std::size_t size)
 {
-    if (rpcId < 0 || rpcId > 255) return;
+    if (rpcId < 0 || rpcId > 255 || !EnsureRakServer()) return;
 
     samp_cj::server::legacy::SendRpc(
         s_rakServer,
@@ -585,15 +593,7 @@ extern "C"
         s_amxPush = reinterpret_cast<amx_Push_t>(amxExports[AMX_EXPORTS_Push]);
         s_amxRegister = reinterpret_cast<amx_Register_t> (amxExports[AMX_EXPORTS_Register]);
 
-        auto getRakServer = reinterpret_cast<get_rak_server_t>(ppData[PLUGIN_DATA_RAKSERVER]);
-        s_rakServer = getRakServer ? getRakServer() : nullptr;
-        if (!s_rakServer)
-        {
-            if (s_logprintf)
-                s_logprintf("[samp-cj] RakServer unavailable; plugin load failed.");
-            return false;
-        }
-
+        s_getRakServer = reinterpret_cast<get_rak_server_t>(ppData[PLUGIN_DATA_RAKSERVER]);
         samp_cj::server::g_sendRpcFn = &SendRpcImpl;
 
         if (s_logprintf)
@@ -607,6 +607,7 @@ extern "C"
         samp_cj::server::g_sendRpcFn = nullptr;
         s_loadedAmxs.clear();
         s_rakServer = nullptr;
+        s_getRakServer = nullptr;
 
         if (s_logprintf)
             s_logprintf("[samp-cj] Legacy plugin unloaded.");
@@ -615,6 +616,7 @@ extern "C"
     // Called for each AMX script that gets loaded (each GM / FS)
     EXPORT void PLUGIN_CALL AmxLoad(AMX* amx)
     {
+        EnsureRakServer();
         if (s_amxRegister)
             s_amxRegister(amx, kNatives, -1);
         if (amx && std::find(s_loadedAmxs.begin(), s_loadedAmxs.end(), amx) == s_loadedAmxs.end())
