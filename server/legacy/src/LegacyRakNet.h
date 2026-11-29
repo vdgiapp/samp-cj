@@ -103,6 +103,16 @@ namespace samp_cj::server::legacy
         return function(rakServer, playerIndex);
     }
 
+    enum class PacketPriority : int
+    {
+        High = 1
+    };
+
+    enum class PacketReliability : int
+    {
+        ReliableOrdered = 9
+    };
+
     inline bool SendRpc(
         void* rakServer,
         std::uint8_t rpcId,
@@ -122,6 +132,15 @@ namespace samp_cj::server::legacy
 
         auto** vtable = *reinterpret_cast<void***>(rakServer);
         auto function = reinterpret_cast<RpcFn>(vtable[kRpcVtableIndex]);
-        return function(rakServer, &rpcId, &stream, 1, 3, 0, destination, broadcast, false);
+        return function(
+            rakServer,
+            &rpcId,
+            &stream,
+            static_cast<int>(PacketPriority::High),
+            static_cast<int>(PacketReliability::ReliableOrdered),
+            0,
+            destination,
+            broadcast,
+            false);
     }
 }
