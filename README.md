@@ -205,13 +205,13 @@ Visual Studio generators add a `Release/` directory.
 
 ## Build client ASI
 
-Open `client/asi/samp-cj.slnx`, or build directly:
+- Open `client/asi/samp-cj.slnx`, or build directly:
 
 ```powershell
 msbuild client/asi/samp-cj.vcxproj /m /t:Rebuild /p:Configuration="Release GTA-SA" /p:Platform=Win32 /p:PLUGIN_SDK_DIR="X:\path\to\plugin-sdk" /p:GTA_SA_DIR="X:\path\to\gta-sa"
 ```
 
-Output:
+- Output:
 
 ```text
 client/asi/bin/GTA-SA/Release/samp-cj.asi
