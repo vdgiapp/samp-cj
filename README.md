@@ -1,10 +1,10 @@
-# samp-cj v1.0.0
+# samp-cj v1.0.1
 
 Server-authoritative CJ appearance and body synchronization for SA-MP and open.mp.
 
 <div align="center">
     <a href="https://youtu.be/WrRpOallYYs">
-      <img src="https://markdown-videos-api.jorgenkh.no/youtube/WrRpOallYYs" alt="samp-cj v1.0.0 test" title="samp-cj v1.0.0 test" width="640" height="360"/>
+      <img src="https://markdown-videos-api.jorgenkh.no/youtube/WrRpOallYYs" alt="samp-cj test" title="samp-cj test" width="640" height="360"/>
     </a>
     <img width="640" height="360" alt="d0920cf5-b5d4-47ec-b3b4-ef611766f84e" src="https://github.com/user-attachments/assets/cccfc235-7fa0-4833-a085-ada786834325" />
     <img width="640" height="360" alt="bbceefd1-38eb-49bb-812b-05321a8d642f" src="https://github.com/user-attachments/assets/a4f8830d-0369-411c-9537-82b8f2748c20" />
@@ -75,7 +75,7 @@ public OnCJBodyChanged(playerid, Float:fat, Float:muscle)
 
 You can find textures, models, and other components for CJ [in this wiki](https://wiki.multitheftauto.com/wiki/CJ_Clothes).
 
-All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation because v1.0 does not implement a mandatory-client handshake.
+All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation because v1.0.1 does not implement a mandatory-client handshake.
 
 ## Features
 
@@ -115,7 +115,7 @@ Only successful state changes increment the revision. Invalid or unchanged mutat
 2. The server validates the input and compares it with the current state.
 3. If the state changed, the server increments its revision and broadcasts a delta.
 4. A full snapshot is also available as a recovery/baseline mechanism.
-5. The client accepts only valid data with a newer revision.
+5. The client accepts strictly newer deltas; equal-revision snapshots are accepted as lifecycle refreshes, while older data is rejected.
 6. If the player's CJ ped is streamed, the client builds and attaches the visual model immediately; otherwise it waits until stream-in.
 7. When a new player joins, the server sends the authoritative states of players who were already connected.
 
@@ -262,7 +262,7 @@ Copy `server/samp-cj.inc` into the Pawn compiler include directory and add:
 #include <samp-cj>
 ```
 
-The include chains `OnPlayerConnect` and `OnPlayerDisconnect` to internal lifecycle natives.
+The include chains `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect` to internal lifecycle natives. Spawn refreshes authoritative snapshots after SA-MP/open.mp has recreated visual peds.
 
 ## Pawn API
 
@@ -332,8 +332,8 @@ The suite covers serialization, deltas, revisions, server state management/synch
 - Client compatibility is intentionally restricted to exact known `samp.dll` builds because the ASI resolves internal pools and peds through version-specific offsets.
 - The client uses standard GTA SA clothing assets. A texture/model name that does not exist in the installed game data cannot be rendered correctly.
 - Body/model rebuilding is more expensive than ordinary skin switching. Avoid changing many components every frame.
-- Legacy SA-MP uses an internal RakServer ABI and is released only for x86. open.mp should use the native component.
-- v1.0 has no capability handshake, automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper.
+- Legacy SA-MP uses an internal RakServer ABI and is released only for x86. Its v1.0.1 lifecycle refresh is broadcast-only because targeted RakServer delivery is not ABI-safe across supported legacy builds. open.mp should use the native component.
+- v1.0.1 has no capability handshake, automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper.
 
 ## Troubleshooting
 
@@ -347,7 +347,7 @@ The suite covers serialization, deltas, revisions, server state management/synch
 
 ### New players do not see an older state
 
-Use matching v1.0 client/server builds and ensure player lifecycle hooks from `samp-cj.inc` are not bypassed. The include must be compiled into the script that owns `OnPlayerConnect`/`OnPlayerDisconnect`.
+Use matching v1.0.1 client/server builds and ensure player lifecycle hooks from `samp-cj.inc` are not bypassed. The include must be compiled into the script that owns `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect`.
 
 ### open.mp crashes while loading the Windows component
 
@@ -357,7 +357,7 @@ Build Windows open.mp components with MSVC, not MinGW. The open.mp component API
 
 Do not load the legacy binary through `pawn.legacy_plugins`. Copy and use the native `samp-cj-omp` component instead.
 
-## v1.0.0 release contents
+## v1.0.1 release contents
 
 Recommended manual release package:
 
@@ -373,26 +373,26 @@ server/<platform>/samp-cj-legacy.{dll,so}
 
 Do not ship legacy x64 builds as officially supported artifacts.
 
-## v1.0.0 release notes
+## v1.0.1 release notes
 
 ### Summary
 
-Initial stable release of server-authoritative CJ appearance and body synchronization for SA-MP/open.mp.
+Maintenance release fixing legacy SA-MP transport and visual lifecycle synchronization discovered after v1.0.0.
 
-### Highlights
+### Fixes
 
-- Complete 18-slot CJ appearance synchronization.
-- Fat and muscle synchronization using float values.
-- Reliable ordered snapshot/delta protocol with revision validation.
-- Late join, reconnect, ped recreation, and stream-in handling.
-- Per-ped RenderWare appearance isolation for multiple CJ players.
-- SAMP Addon compatibility.
-- Official legacy SA-MP and native open.mp server adapters.
-- Pawn natives, callbacks, default CJ restoration, and detailed test filterscript.
+- Delays legacy RakServer resolution until the server initializes it.
+- Uses the verified reliable-ordered legacy RPC value.
+- Removes ABI-unsafe targeted legacy RPC delivery that could crash on player connect.
+- Uses safe broadcast snapshots for legacy late-join/spawn refreshes.
+- Refreshes authoritative visuals after spawn and forces client reapplication even when the revision is unchanged.
+- Detects clothes/body descriptors overwritten by SA-MP and rebuilds the per-ped visual state.
+- Prevents mutation natives from creating state for unknown players.
+- Removes unused legacy ABI/state code and local Visual Studio user settings.
 
-### Upgrade requirement
+### Compatibility
 
-Client and server v1.0.0 must be deployed together because the current wire protocol is version 3.
+The wire protocol remains version 3. Client and server v1.0.1 should be deployed together. Legacy server binaries from v1.0.0 must be replaced.
 
 ## License
 

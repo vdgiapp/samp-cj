@@ -74,7 +74,6 @@ static std::vector<AMX*> s_loadedAmxs;
 // Plugin data table indices (matches SA-MP plugin SDK)
 // -----------------------------------------------------------------
 
-static void** s_pluginData = nullptr;
 static get_rak_server_t s_getRakServer = nullptr;
 static void* s_rakServer = nullptr;
 
@@ -135,7 +134,6 @@ static void DispatchCallback(const char* name, const std::vector<cell>& argument
 
 static samp_cj::server::PlayerStateManager s_stateManager;
 static samp_cj::server::PlayerStateSynchronizer s_synchronizer(s_stateManager);
-static std::vector<samp_cj::server::PlayerId> s_connectedPlayers;
 
 // ODR definition for the extern declared in ServerBroadcaster.h
 samp_cj::server::SendRpcFn samp_cj::server::g_sendRpcFn = nullptr;
@@ -243,8 +241,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetComponent(AMX* amx, cell* params)
     item.textureName = texture;
     item.modelName = model;
 
-    if (!s_stateManager.Has(playerId)) s_stateManager.Connect(playerId);
-    if (!s_stateManager.UpdateComponent(playerId, slot, item)) return 0;
+    if (!s_stateManager.Has(playerId) || !s_stateManager.UpdateComponent(playerId, slot, item)) return 0;
 
     BroadcastDelta(playerId);
     DispatchCallback("OnCJAppearanceChanged", {static_cast<cell>(playerId), static_cast<cell>(slot)});
@@ -369,8 +366,7 @@ static cell AMX_NATIVE_CALL Native_CJ_SetBody(AMX* amx, cell* params)
     body.fat = CellToFloat(params[2]);
     body.muscle = CellToFloat(params[3]);
 
-    if (!s_stateManager.Has(playerId)) s_stateManager.Connect(playerId);
-    if (!s_stateManager.UpdateBody(playerId, body)) return 0;
+    if (!s_stateManager.Has(playerId) || !s_stateManager.UpdateBody(playerId, body)) return 0;
 
     BroadcastDelta(playerId);
     DispatchBodyChanged(playerId);
@@ -500,10 +496,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
     if (params[0] < sizeof(cell)) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
-    if (s_stateManager.Connect(playerId))
-        s_connectedPlayers.push_back(playerId);
-
-    (void)playerId;
+    s_stateManager.Connect(playerId);
 
     return 1;
 }
@@ -529,10 +522,6 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerDisconnect(AMX* amx, cell* params)
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     s_stateManager.Disconnect(playerId);
-    s_connectedPlayers.erase(
-        std::remove(s_connectedPlayers.begin(), s_connectedPlayers.end(), playerId),
-        s_connectedPlayers.end());
-
     return 1;
 }
 
@@ -596,8 +585,6 @@ extern "C"
 
     EXPORT bool PLUGIN_CALL Load(void** ppData)
     {
-        s_pluginData = ppData;
-
         s_logprintf = reinterpret_cast<logprintf_t>(ppData[PLUGIN_DATA_LOGPRINTF]);
 
         void** amxExports = reinterpret_cast<void**>(ppData[PLUGIN_DATA_AMX_EXPORTS]);

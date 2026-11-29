@@ -28,7 +28,6 @@ namespace samp_cj::server::omp
 class OmpCJComponent final
     : public IComponent
     , public PlayerConnectEventHandler
-    , public PlayerSpawnEventHandler
     , public PawnEventHandler
 {
 public:
@@ -52,7 +51,7 @@ public:
 
     SemanticVersion componentVersion() const override
     {
-        return SemanticVersion(1, 0, 0, 0);
+        return SemanticVersion(1, 0, 1, 0);
     }
 
     void onLoad(ICore* c) override
@@ -64,7 +63,6 @@ public:
         if (m_core)
         {
             m_core->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
-            m_core->getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
             m_core->logLn(LogLevel::Message, "[samp-cj] open.mp component loaded.");
         }
     }
@@ -104,7 +102,6 @@ public:
         if (m_core)
         {
             m_core->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
-            m_core->getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
             m_core = nullptr;
         }
         delete this;
@@ -140,12 +137,6 @@ public:
     void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason /*reason*/) override
     {
         m_stateManager.Disconnect(static_cast<PlayerId>(player.getID()));
-    }
-
-    void onPlayerSpawn(IPlayer& player) override
-    {
-        SynchronizePlayer(static_cast<PlayerId>(player.getID()));
-        BroadcastSnapshot(static_cast<PlayerId>(player.getID()));
     }
 
     // -----------------------------------------------------------------
@@ -337,10 +328,8 @@ private:
         item.textureName = texture;
         item.modelName   = model;
 
-        if (!s_instance->m_stateManager.Has(playerId))
-            s_instance->m_stateManager.Connect(playerId);
-
-        if (!s_instance->m_stateManager.UpdateComponent(playerId, slot, item))
+        if (!s_instance->m_stateManager.Has(playerId) ||
+            !s_instance->m_stateManager.UpdateComponent(playerId, slot, item))
             return 0;
 
         s_instance->BroadcastDelta(playerId);
@@ -447,10 +436,8 @@ private:
         body.fat    = amx_ctof(params[2]);
         body.muscle = amx_ctof(params[3]);
 
-        if (!s_instance->m_stateManager.Has(playerId))
-            s_instance->m_stateManager.Connect(playerId);
-
-        if (!s_instance->m_stateManager.UpdateBody(playerId, body))
+        if (!s_instance->m_stateManager.Has(playerId) ||
+            !s_instance->m_stateManager.UpdateBody(playerId, body))
             return 0;
 
         s_instance->BroadcastDelta(playerId);

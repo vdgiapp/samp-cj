@@ -86,22 +86,11 @@ namespace samp_cj::server::legacy
 
 #if defined(_WIN32)
     constexpr std::size_t kRpcVtableIndex = 32;
-    constexpr std::size_t kGetPlayerIdVtableIndex = 58;
     using RpcFn = bool(__thiscall*)(void*, std::uint8_t*, BitStream*, int, int, char, PlayerID, bool, bool);
-    using GetPlayerIdFn = PlayerID(__thiscall*)(void*, int);
 #else
     constexpr std::size_t kRpcVtableIndex = 35;
-    constexpr std::size_t kGetPlayerIdVtableIndex = 59;
     using RpcFn = bool(*)(void*, std::uint8_t*, BitStream*, int, int, char, PlayerID, bool, bool);
-    using GetPlayerIdFn = PlayerID(*)(void*, int);
 #endif
-
-    inline PlayerID GetPlayerId(void* rakServer, int playerIndex)
-    {
-        auto** vtable = *reinterpret_cast<void***>(rakServer);
-        auto function = reinterpret_cast<GetPlayerIdFn>(vtable[kGetPlayerIdVtableIndex]);
-        return function(rakServer, playerIndex);
-    }
 
     enum class PacketPriority : int
     {

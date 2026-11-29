@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(samp_cj VERSION 1.0.0 LANGUAGES CXX)
+project(samp_cj VERSION 1.0.1 LANGUAGES CXX)
 
 option(SAMP_CJ_BUILD_LEGACY "Build legacy SA-MP plugin" ON)
 option(SAMP_CJ_BUILD_OMP "Build open.mp component" ON)

@@ -3,6 +3,7 @@ build-tests/
 build-tests-release/
 client/asi/bin/
 client/asi/obj/
+*.vcxproj.user
 
 .kilo/
 .vscode/
