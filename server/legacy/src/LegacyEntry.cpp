@@ -198,13 +198,13 @@ static void DispatchBodyChanged(samp_cj::server::PlayerId playerId)
         FloatToCell(state->body.muscle)});
 }
 
-static void SynchronizePlayer(samp_cj::server::PlayerId targetId)
+static void SynchronizeAllPlayers()
 {
     std::vector<std::uint8_t> snapshot;
-    s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId otherId, const samp_cj::character::PlayerCJState&)
+    s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId playerId, const samp_cj::character::PlayerCJState&)
     {
-        if (s_synchronizer.BuildSnapshot(otherId, snapshot))
-            samp_cj::server::ServerBroadcaster::SendSnapshotTo(targetId, otherId, snapshot);
+        if (s_synchronizer.BuildSnapshot(playerId, snapshot))
+            samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
     });
 }
 
@@ -503,11 +503,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
     if (s_stateManager.Connect(playerId))
         s_connectedPlayers.push_back(playerId);
 
-    SynchronizePlayer(playerId);
-
-    std::vector<std::uint8_t> snapshot;
-    if (s_synchronizer.BuildSnapshot(playerId, snapshot))
-        samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
+    (void)playerId;
 
     return 1;
 }
@@ -521,8 +517,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerSpawn(AMX* amx, cell* params)
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     if (!s_stateManager.Has(playerId)) return 0;
 
-    SynchronizePlayer(playerId);
-    BroadcastSnapshot(playerId);
+    SynchronizeAllPlayers();
     return 1;
 }
 

@@ -125,10 +125,9 @@ namespace samp_cj::server::legacy
         BitStream stream;
         if (!stream.Write(data, size)) return false;
 
-        const bool broadcast = targetPlayerId == 0xFFFF;
-        const PlayerID destination = broadcast
-            ? kUnassignedPlayerId
-            : GetPlayerId(rakServer, static_cast<int>(targetPlayerId));
+        if (targetPlayerId != 0xFFFF) return false;
+        const bool broadcast = true;
+        const PlayerID destination = kUnassignedPlayerId;
 
         auto** vtable = *reinterpret_cast<void***>(rakServer);
         auto function = reinterpret_cast<RpcFn>(vtable[kRpcVtableIndex]);
