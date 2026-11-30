@@ -14,10 +14,9 @@ Server-authoritative CJ appearance and body synchronization for SA-MP and open.m
 </div>
 
 ## What this project does
-
 GTA San Andreas supports a modular CJ model: clothes, accessories, tattoos, fat, and muscle can be combined instead of selecting a single fixed skin. Standard SA-MP/open.mp synchronization only sends a player skin ID, so setting skin `0` does not communicate those CJ-specific details to other players.
 
-`samp-cj` adds that missing synchronization layer. A server script chooses the authoritative CJ outfit/body through Pawn natives. The server plugin/component stores and validates that state, then sends versioned updates to clients. The client ASI rebuilds each streamed CJ ped using the received state, so different players can use different CJ appearances at the same time.
+[SAMP CJ](https://github.com/vdgiapp/samp-cj) adds that missing synchronization layer. A server script chooses the authoritative CJ outfit/body through Pawn natives. The server plugin/component stores and validates that state, then sends versioned updates to clients. The client ASI rebuilds each streamed CJ ped using the received state, so different players can use different CJ appearances at the same time.
 
 This project does **not** replace the normal player/skin system. It only provides extra appearance data for players rendered as CJ model `0`. Non-CJ skins continue to be handled normally by SA-MP/open.mp.
 
@@ -149,8 +148,8 @@ RPC IDs `200` and `201` are project-specific and must not collide with another i
 - MSVC for Windows open.mp builds
 - GCC/G++ for Linux builds
 - Linux multilib packages for x86 builds
-- Plugin-SDK for the client
-- open.mp SDK for open.mp components
+- [plugin-sdk](https://github.com/dk22pac/plugin-sdk) for the client
+- [open.mp-sdk](https://github.com/openmultiplayer/open.mp-sdk) for open.mp components
 - Visual Studio Build Tools 2026 / toolset v145 for the supplied Windows presets and client project
 
 Paths are not embedded. Supply `OMP_SDK`, `PLUGIN_SDK_DIR`, and optionally `GTA_SA_DIR` at build time.
@@ -221,19 +220,15 @@ client/asi/bin/GTA-SA/Release/samp-cj.asi
 ## Install
 
 ### Client
-
 - Copy `samp-cj.asi` into the GTA SA directory or its ASI loader's `scripts` directory. Every client that must render synchronized CJ state needs this ASI.
 
 ### open.mp
-
 - Copy the matching `samp-cj-omp.dll` or `samp-cj-omp.so` into the server `components` directory. Do not also load the legacy plugin.
 
 ### Official legacy SA-MP
-
 - Copy the matching x86 `samp-cj-legacy.dll` or `samp-cj-legacy.so` into `plugins`, then add `samp-cj-legacy` to the legacy plugin list.
 
 ### Pawn
-
 - Copy `server/samp-cj.inc` into the Pawn compiler include directory and add:
 
 ```pawn
@@ -243,7 +238,6 @@ client/asi/bin/GTA-SA/Release/samp-cj.asi
 - The include chains `OnPlayerConnect`, `OnPlayerSpawn`, and `OnPlayerDisconnect` to internal lifecycle natives. Spawn refreshes authoritative snapshots after SA-MP/open.mp has recreated visual peds.
 
 ## Pawn API
-
 Mutation natives return `1` only when authoritative state actually changes. Invalid players, slots, names, body values, or unchanged values return `0`. Calling several mutation natives creates several revisions and broadcasts; applications that restore saved data should apply only the fields they need or expect one update per successful call.
 
 ```pawn
@@ -286,16 +280,12 @@ forward OnCJCharacterReset(playerid);
 ```
 
 ## Operational notes and limitations
-
 - The feature is visible only on CJ model `0`; scripts remain responsible for calling `SetPlayerSkin(playerid, 0)` when appropriate.
 - Clients without the ASI are not kicked and see normal skin `0` only.
 - The server does not persist state to a database or file. Load saved state from the game mode after connect.
 - Client compatibility is intentionally restricted to exact known `samp.dll` builds because the ASI resolves internal pools and peds through version-specific offsets.
 - The client uses standard GTA SA clothing assets. A texture/model name that does not exist in the installed game data cannot be rendered correctly.
 - Body/model rebuilding is more expensive than ordinary skin switching. Avoid changing many components every frame.
-- Legacy SA-MP uses an internal RakServer ABI and is released only for x86. Its v1.0.1 lifecycle refresh is broadcast-only because targeted RakServer delivery is not ABI-safe across supported legacy builds. open.mp should use the native component.
-- v1.0.2 has no automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper. The handshake is informational and does not enforce installation by itself.
-- v1.0.3 uses protocol 5. Clients and servers must both be v1.0.3. Protocol 4 added the reset RPC `203`, which clears cached state when a player ID reconnects; v1.0.3 makes the client ignore appearance names that are not present in the local GTA SA files, and skips the ped rather than rendering a missing model or texture.
 
 ## License
 
