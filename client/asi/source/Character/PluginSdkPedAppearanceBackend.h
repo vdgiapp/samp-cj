@@ -67,6 +67,11 @@ namespace samp_cj::client
             return GetGamePed(handle) != nullptr;
         }
 
+        void* GetClothesDescRaw(PedHandle handle) const
+        {
+            return GetClothesDesc(handle);
+        }
+
         std::uint16_t GetPedSkin(PedHandle handle) const override
         {
             void* gamePed = GetGamePed(handle);

@@ -51,11 +51,17 @@ namespace samp_cj::client
         void* m_lastNetGame = nullptr;
         void* m_lastRakClient = nullptr;
 
+        static constexpr std::uint32_t kVerifyIntervalFrames = 120;
+        static constexpr std::uint32_t kRetryCooldownFrames = 30;
+
         struct AppliedPedState
         {
             void* ped = nullptr;
             void* rwObject = nullptr;
+            void* clothesDesc = nullptr;
             std::uint32_t revision = 0;
+            std::uint32_t framesSinceVerify = 0;
+            std::uint32_t cooldown = 0;
             bool applied = false;
         };
 
@@ -175,23 +181,55 @@ namespace samp_cj::client
                 auto& applied = m_appliedStates[playerId];
                 if (!ped)
                 {
-                    applied.ped = nullptr;
-                    applied.rwObject = nullptr;
+                    applied = AppliedPedState{};
+                    return;
+                }
+
+                const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
+                if (m_backend->GetPedSkin(handle) != 0)
+                {
                     applied.applied = false;
+                    applied.ped = ped;
                     return;
                 }
 
                 void* rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
-                const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
-                const bool stable = applied.applied && applied.ped == ped && applied.rwObject == rwObject && applied.revision == state.revision;
-                if (stable && m_backend->MatchesState(handle, state)) return;
+                void* clothesDesc = m_backend->GetClothesDescRaw(handle);
+
+                const bool sameBinding =
+                    applied.applied &&
+                    applied.ped == ped &&
+                    applied.rwObject == rwObject &&
+                    applied.clothesDesc == clothesDesc &&
+                    applied.revision == state.revision;
+
+                if (sameBinding)
+                {
+                    ++applied.framesSinceVerify;
+                    if (applied.framesSinceVerify < kVerifyIntervalFrames) return;
+                    applied.framesSinceVerify = 0;
+                    if (m_backend->MatchesState(handle, state)) return;
+                }
+                else if (applied.cooldown > 0)
+                {
+                    --applied.cooldown;
+                    return;
+                }
 
                 if (m_pedApplier->Apply(handle, state) == PedApplyResult::Applied)
                 {
                     applied.ped = ped;
                     applied.rwObject = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(ped) + 0x18);
+                    applied.clothesDesc = m_backend->GetClothesDescRaw(handle);
                     applied.revision = state.revision;
+                    applied.framesSinceVerify = 0;
+                    applied.cooldown = 0;
                     applied.applied = true;
+                }
+                else
+                {
+                    applied.applied = false;
+                    applied.cooldown = kRetryCooldownFrames;
                 }
             });
         }
