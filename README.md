@@ -77,7 +77,7 @@ public OnCJBodyChanged(playerid, Float:fat, Float:muscle)
 
 You can find textures, models, and other components for CJ [in this wiki](https://wiki.multitheftauto.com/wiki/CJ_Clothes).
 
-All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation because v1.0.1 does not implement a mandatory-client handshake.
+All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation. The ASI sends a capability handshake (RPC `202`) with its plugin and protocol versions; the server exposes it to Pawn, and each gamemode decides whether to allow, warn, or kick an absent or incompatible client.
 
 ## Features
 
@@ -293,7 +293,8 @@ forward OnCJCharacterReset(playerid);
 - The client uses standard GTA SA clothing assets. A texture/model name that does not exist in the installed game data cannot be rendered correctly.
 - Body/model rebuilding is more expensive than ordinary skin switching. Avoid changing many components every frame.
 - Legacy SA-MP uses an internal RakServer ABI and is released only for x86. Its v1.0.1 lifecycle refresh is broadcast-only because targeted RakServer delivery is not ABI-safe across supported legacy builds. open.mp should use the native component.
-- v1.0.1 has no capability handshake, automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper.
+- v1.0.2 has no automatic client updater, custom asset downloader, mobile client, or SampSharp wrapper. The handshake is informational and does not enforce installation by itself.
+- v1.0.2 uses protocol 4. Clients and servers must both be v1.0.2: protocol 4 adds the reset RPC `203`, which clears cached state when a player ID reconnects.
 
 ## License
 
