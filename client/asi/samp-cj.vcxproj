@@ -135,6 +135,7 @@ xcopy /Y "$(TargetPath)" "$(GTA_SA_DIR)\scripts"
     <ClCompile Include="source\Main.cpp" />
     <ClCompile Include="..\..\shared\src\client\ClientPedApplier.cpp" />
     <ClInclude Include="source\character\ClientCharacterState.h" />
+    <ClInclude Include="source\character\ClothesNameRegistry.h" />
     <ClInclude Include="source\character\PluginSdkPedAppearanceBackend.h" />
     <ClInclude Include="source\network\CJNetworkReceiver.h" />
     <ClInclude Include="source\network\CJPacketIds.h" />

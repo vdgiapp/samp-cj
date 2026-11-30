@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <unordered_map>
 
 #include <Windows.h>
@@ -14,6 +15,7 @@
 #include "samp/SampVersionDetector.h"
 
 #include "character/PluginSdkPedAppearanceBackend.h"
+#include "character/ClothesNameRegistry.h"
 #include "network/CJNetworkReceiver.h"
 #include "network/CJNetworkSender.h"
 
@@ -48,6 +50,17 @@ namespace samp_cj::client
         bool m_adapterInitialized = false;
         bool m_wasConnected = false;
         bool m_helloSent = false;
+        bool m_nameRegistryReady = false;
+        ClothesNameRegistry m_names;
+
+        struct NamesCacheEntry
+        {
+            std::uint32_t revision = 0;
+            bool known = true;
+            bool valid = false;
+        };
+
+        std::unordered_map<PlayerId, NamesCacheEntry> m_namesCache;
         void* m_lastNetGame = nullptr;
         void* m_lastRakClient = nullptr;
 
@@ -109,6 +122,10 @@ namespace samp_cj::client
 
             m_adapterInitialized = true;
 
+            // Scan installed model/texture names once, from this machine's game files.
+            if (m_names.Scan(GameDirectory()))
+                m_nameRegistryReady = true;
+
             // Allocate subsystems now that we know the SAMP version.
             m_backend = std::make_unique<PluginSdkPedAppearanceBackend>(m_sampApi);
             m_pedApplier = std::make_unique<ClientPedApplier>(*m_backend);
@@ -146,6 +163,7 @@ namespace samp_cj::client
             {
                 if (m_stateManager) m_stateManager->Clear();
                 m_appliedStates.clear();
+                m_namesCache.clear();
                 m_helloSent = false;
             }
 
@@ -164,6 +182,42 @@ namespace samp_cj::client
             m_wasConnected = connected;
         }
 
+        static std::string GameDirectory()
+        {
+            char path[MAX_PATH]{};
+            const DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
+            if (length == 0 || length >= MAX_PATH) return std::string();
+
+            std::string full(path, length);
+            const auto slash = full.find_last_of("\\/");
+            return slash == std::string::npos ? std::string() : full.substr(0, slash);
+        }
+
+        bool ComponentNamesKnown(const character::PlayerCJState& state) const
+        {
+            if (!m_nameRegistryReady) return true;
+
+            for (const auto& component : state.appearance.components)
+            {
+                if (!component.IsEquipped()) continue;
+                if (!m_names.IsTextureKnown(CKeyGen::GetUppercaseKey(component.textureName.c_str()))) return false;
+                if (!m_names.IsModelKnown(CKeyGen::GetUppercaseKey(component.modelName.c_str()))) return false;
+            }
+            return true;
+        }
+
+        bool NamesKnownCached(PlayerId playerId, const character::PlayerCJState& state)
+        {
+            auto& cache = m_namesCache[playerId];
+            if (cache.revision != state.revision || !cache.valid)
+            {
+                cache.revision = state.revision;
+                cache.known = ComponentNamesKnown(state);
+                cache.valid = true;
+            }
+            return cache.known;
+        }
+
         void ProbePedStates()
         {
             if (!m_wasConnected || !m_stateManager || !m_pedApplier) return;
@@ -171,7 +225,7 @@ namespace samp_cj::client
             std::uint16_t localId = 0;
             const bool hasLocalId = m_sampApi.GetLocalPlayerId(localId);
 
-            m_stateManager->ForEachState([&](PlayerId playerId, const character::PlayerCJState& state)
+            m_stateManager->ForEachState([&](PlayerId playerId, const character::PlayerCJState& rawState)
             {
                 const bool isLocal = hasLocalId && playerId == static_cast<PlayerId>(localId);
                 void* ped = isLocal
@@ -187,6 +241,14 @@ namespace samp_cj::client
 
                 const PedHandle handle = isLocal ? PedHandle::Local() : PedHandle::Remote(playerId);
                 if (m_backend->GetPedSkin(handle) != 0)
+                {
+                    applied.applied = false;
+                    applied.ped = ped;
+                    return;
+                }
+
+                const character::PlayerCJState& state = rawState;
+                if (!NamesKnownCached(playerId, state))
                 {
                     applied.applied = false;
                     applied.ped = ped;
