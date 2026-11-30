@@ -17,6 +17,7 @@
 #include "samp_cj/server/PlayerStateManager.h"
 #include "samp_cj/server/PlayerStateSynchronizer.h"
 #include "samp_cj/server/ServerBroadcaster.h"
+#include "samp_cj/server/ClientCapabilityManager.h"
 #include "samp_cj/character/CharacterAppearance.h"
 #include "samp_cj/character/BodyState.h"
 
@@ -28,6 +29,7 @@ namespace samp_cj::server::omp
 class OmpCJComponent final
     : public IComponent
     , public PlayerConnectEventHandler
+    , public SingleNetworkInEventHandler
     , public PawnEventHandler
 {
 public:
@@ -63,6 +65,7 @@ public:
         if (m_core)
         {
             m_core->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
+            m_core->addPerRPCInEventHandler<protocol::kRpcClientHello>(this);
             m_core->logLn(LogLevel::Message, "[samp-cj] open.mp component loaded.");
         }
     }
@@ -101,6 +104,7 @@ public:
         }
         if (m_core)
         {
+            m_core->removePerRPCInEventHandler<protocol::kRpcClientHello>(this);
             m_core->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
             m_core = nullptr;
         }
@@ -119,6 +123,7 @@ public:
     {
         const PlayerId playerId = static_cast<PlayerId>(player.getID());
         m_stateManager.Connect(playerId);
+        m_capabilities.Connect(playerId);
 
         if (!m_core) return;
 
@@ -136,7 +141,28 @@ public:
 
     void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason /*reason*/) override
     {
-        m_stateManager.Disconnect(static_cast<PlayerId>(player.getID()));
+        const auto playerId = static_cast<PlayerId>(player.getID());
+        m_stateManager.Disconnect(playerId);
+        m_capabilities.Disconnect(playerId);
+    }
+
+    bool onReceive(IPlayer& player, NetworkBitStream& bitStream) override
+    {
+        struct BitStreamPrefix
+        {
+            int numberOfBitsUsed;
+            int numberOfBitsAllocated;
+            int readOffset;
+            unsigned char* data;
+        };
+
+        const auto& stream = reinterpret_cast<const BitStreamPrefix&>(bitStream);
+        if (stream.numberOfBitsUsed < 0 || (stream.numberOfBitsUsed % 8) != 0) return true;
+        m_capabilities.AcceptHello(
+            static_cast<PlayerId>(player.getID()),
+            stream.data,
+            static_cast<std::size_t>(stream.numberOfBitsUsed / 8));
+        return true;
     }
 
     // -----------------------------------------------------------------
@@ -165,6 +191,10 @@ public:
             { "CJ_ResetCharacter",      &Native_CJ_ResetCharacter },
             { "CJ_GetRevision",         &Native_CJ_GetRevision },
             { "CJ_RefreshPlayer",       &Native_CJ_RefreshPlayer },
+            { "CJ_IsClientConnected",   &Native_CJ_IsClientConnected },
+            { "CJ_IsClientCompatible",  &Native_CJ_IsClientCompatible },
+            { "CJ_GetClientVersion",    &Native_CJ_GetClientVersion },
+            { "CJ_GetClientProtocol",   &Native_CJ_GetClientProtocol },
             { "CJ_OnPlayerConnect",     &Native_CJ_OnPlayerConnect },
             { "CJ_OnPlayerSpawn",       &Native_CJ_OnPlayerSpawn },
             { "CJ_OnPlayerDisconnect",  &Native_CJ_OnPlayerDisconnect },
@@ -184,6 +214,7 @@ private:
 
     PlayerStateManager      m_stateManager;
     PlayerStateSynchronizer m_synchronizer{ m_stateManager };
+    ClientCapabilityManager m_capabilities;
     std::vector<IPawnScript*> m_scripts;
 
     static inline OmpCJComponent* s_instance = nullptr;
@@ -257,7 +288,6 @@ private:
 
         ServerBroadcaster::SendDeltaToAll(playerId, delta);
         m_stateManager.AcknowledgePendingDelta(playerId, revision);
-        BroadcastSnapshot(playerId);
     }
 
     void DispatchAppearanceChanged(PlayerId playerId, character::ComponentSlot slot)
@@ -554,6 +584,45 @@ private:
         if (!s_instance->m_stateManager.Has(playerId)) return 0;
 
         s_instance->BroadcastSnapshot(playerId);
+        return 1;
+    }
+
+    static cell AMX_NATIVE_CALL Native_CJ_IsClientConnected(AMX*, const cell* params)
+    {
+        if (!s_instance || params[0] < static_cast<cell>(sizeof(cell))) return 0;
+        const auto* capability = s_instance->m_capabilities.Find(static_cast<PlayerId>(params[1]));
+        return capability && capability->connected ? 1 : 0;
+    }
+
+    static cell AMX_NATIVE_CALL Native_CJ_IsClientCompatible(AMX*, const cell* params)
+    {
+        if (!s_instance || params[0] < static_cast<cell>(sizeof(cell))) return 0;
+        const auto* capability = s_instance->m_capabilities.Find(static_cast<PlayerId>(params[1]));
+        return capability && capability->IsCompatible() ? 1 : 0;
+    }
+
+    static cell AMX_NATIVE_CALL Native_CJ_GetClientProtocol(AMX*, const cell* params)
+    {
+        if (!s_instance || params[0] < static_cast<cell>(sizeof(cell))) return -1;
+        const auto* capability = s_instance->m_capabilities.Find(static_cast<PlayerId>(params[1]));
+        return capability && capability->connected ? static_cast<cell>(capability->protocol) : -1;
+    }
+
+    static cell AMX_NATIVE_CALL Native_CJ_GetClientVersion(AMX* amx, const cell* params)
+    {
+        if (!s_instance || !s_instance->m_pawn || params[0] < 4 * static_cast<cell>(sizeof(cell))) return 0;
+        const auto* capability = s_instance->m_capabilities.Find(static_cast<PlayerId>(params[1]));
+        if (!capability || !capability->connected) return 0;
+
+        IPawnScript* script = s_instance->m_pawn->getScript(amx);
+        if (!script) return 0;
+        cell* outputs[3]{};
+        for (int i = 0; i < 3; ++i)
+            if (script->GetAddr(params[2 + i], &outputs[i]) != 0 || !outputs[i]) return 0;
+
+        *outputs[0] = capability->major;
+        *outputs[1] = capability->minor;
+        *outputs[2] = capability->patch;
         return 1;
     }
 

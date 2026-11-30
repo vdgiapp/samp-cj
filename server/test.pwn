@@ -42,9 +42,24 @@ public OnFilterScriptInit()
 
 public OnPlayerCommandText(playerid, cmdtext[])
 {
+    if (!strcmp(cmdtext, "/cjclient", true))
+    {
+        new major;
+        new minor;
+        new patch;
+        new message[128];
+        new connected = CJ_IsClientConnected(playerid);
+        new compatible = CJ_IsClientCompatible(playerid);
+        new protocol = CJ_GetClientProtocol(playerid);
+        new hasVersion = CJ_GetClientVersion(playerid, major, minor, patch);
+        format(message, sizeof message, "client=%d compatible=%d version=%d.%d.%d version_ok=%d protocol=%d", connected, compatible, major, minor, patch, hasVersion, protocol);
+        SendClientMessage(playerid, CJ_INFO_COLOR, message);
+        return 1;
+    }
+
     if (!strcmp(cmdtext, "/cjhelp", true))
     {
-        SendClientMessage(playerid, CJ_INFO_COLOR, "/cjtorso /cjhead /cjlegs /cjshoes /cjtattoo4..12");
+        SendClientMessage(playerid, CJ_INFO_COLOR, "/cjclient /cjtorso /cjhead /cjlegs /cjshoes /cjtattoo4..12");
         SendClientMessage(playerid, CJ_INFO_COLOR, "/cjnecklace /cjwatch /cjglasses /cjhat /cjextra");
         SendClientMessage(playerid, CJ_INFO_COLOR, "/cjfat /cjmuscle /cjbody /cjlean /cjclear <slot> /cjreset /cjdump /cjrefresh");
         return 1;

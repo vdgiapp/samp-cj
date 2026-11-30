@@ -15,6 +15,7 @@
 
 #include "character/PluginSdkPedAppearanceBackend.h"
 #include "network/CJNetworkReceiver.h"
+#include "network/CJNetworkSender.h"
 
 #include "samp_cj/client/ClientPlayerStateManager.h"
 #include "samp_cj/client/ClientPedApplier.h"
@@ -46,6 +47,7 @@ namespace samp_cj::client
         std::uint32_t m_probeCounter     = 0;
         bool m_adapterInitialized = false;
         bool m_wasConnected = false;
+        bool m_helloSent = false;
         void* m_lastNetGame = nullptr;
         void* m_lastRakClient = nullptr;
 
@@ -138,10 +140,18 @@ namespace samp_cj::client
             {
                 if (m_stateManager) m_stateManager->Clear();
                 m_appliedStates.clear();
+                m_helloSent = false;
             }
 
             if (rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
                 m_receiver->Register(rakClient);
+
+            std::uint16_t localPlayerId = 0;
+            const bool helloReady = connected && rakClient &&
+                m_receiver && m_receiver->IsRegisteredTo(rakClient) &&
+                m_sampApi.GetLocalPlayerId(localPlayerId);
+            if (helloReady && !m_helloSent)
+                m_helloSent = CJNetworkSender::SendHello(rakClient);
 
             m_lastNetGame = netGame;
             m_lastRakClient = rakClient;

@@ -24,6 +24,8 @@
 #include <vector>
 
 #include "LegacyRakNet.h"
+#include "LegacyIncomingRpc.h"
+#include "samp_cj/server/ClientCapabilityManager.h"
 
 // -----------------------------------------------------------------
 // Minimal SA-MP plugin SDK forward declarations
@@ -76,6 +78,7 @@ static std::vector<AMX*> s_loadedAmxs;
 
 static get_rak_server_t s_getRakServer = nullptr;
 static void* s_rakServer = nullptr;
+static bool s_helloRegistered = false;
 
 // -----------------------------------------------------------------
 // Core shared subsystems
@@ -134,14 +137,38 @@ static void DispatchCallback(const char* name, const std::vector<cell>& argument
 
 static samp_cj::server::PlayerStateManager s_stateManager;
 static samp_cj::server::PlayerStateSynchronizer s_synchronizer(s_stateManager);
+static samp_cj::server::ClientCapabilityManager s_capabilities;
 
 // ODR definition for the extern declared in ServerBroadcaster.h
 samp_cj::server::SendRpcFn samp_cj::server::g_sendRpcFn = nullptr;
+
+static void OnClientHello(samp_cj::server::legacy::IncomingRPCParameters* parameters)
+{
+    if (!parameters || !s_rakServer || (parameters->numberOfBitsOfData % 8) != 0) return;
+
+    const int playerId = samp_cj::server::legacy::GetPlayerIndex(s_rakServer, parameters->sender);
+    if (playerId < 0) return;
+
+    s_capabilities.AcceptHello(
+        static_cast<samp_cj::server::PlayerId>(playerId),
+        parameters->input,
+        parameters->numberOfBitsOfData / 8);
+}
 
 static bool EnsureRakServer()
 {
     if (!s_rakServer && s_getRakServer)
         s_rakServer = s_getRakServer();
+
+    if (s_rakServer && !s_helloRegistered)
+    {
+        samp_cj::server::legacy::RegisterIncomingRpc(
+            s_rakServer,
+            samp_cj::protocol::kRpcClientHello,
+            &OnClientHello);
+        s_helloRegistered = true;
+    }
+
     return s_rakServer != nullptr;
 }
 
@@ -217,7 +244,6 @@ static void BroadcastDelta(samp_cj::server::PlayerId playerId)
 
     samp_cj::server::ServerBroadcaster::SendDeltaToAll(playerId, delta);
     s_stateManager.AcknowledgePendingDelta(playerId, revision);
-    BroadcastSnapshot(playerId);
 }
 
 // -----------------------------------------------------------------
@@ -489,6 +515,43 @@ static cell AMX_NATIVE_CALL Native_CJ_RefreshPlayer(AMX* amx, cell* params)
     return 1;
 }
 
+static cell AMX_NATIVE_CALL Native_CJ_IsClientConnected(AMX*, cell* params)
+{
+    if (params[0] < sizeof(cell)) return 0;
+    const auto* capability = s_capabilities.Find(static_cast<samp_cj::server::PlayerId>(params[1]));
+    return capability && capability->connected ? 1 : 0;
+}
+
+static cell AMX_NATIVE_CALL Native_CJ_IsClientCompatible(AMX*, cell* params)
+{
+    if (params[0] < sizeof(cell)) return 0;
+    const auto* capability = s_capabilities.Find(static_cast<samp_cj::server::PlayerId>(params[1]));
+    return capability && capability->IsCompatible() ? 1 : 0;
+}
+
+static cell AMX_NATIVE_CALL Native_CJ_GetClientProtocol(AMX*, cell* params)
+{
+    if (params[0] < sizeof(cell)) return -1;
+    const auto* capability = s_capabilities.Find(static_cast<samp_cj::server::PlayerId>(params[1]));
+    return capability && capability->connected ? static_cast<cell>(capability->protocol) : -1;
+}
+
+static cell AMX_NATIVE_CALL Native_CJ_GetClientVersion(AMX* amx, cell* params)
+{
+    if (params[0] < 4 * sizeof(cell) || !s_amxGetAddr) return 0;
+    const auto* capability = s_capabilities.Find(static_cast<samp_cj::server::PlayerId>(params[1]));
+    if (!capability || !capability->connected) return 0;
+
+    cell* outputs[3]{};
+    for (int i = 0; i < 3; ++i)
+        if (s_amxGetAddr(amx, params[2 + i], &outputs[i]) != 0 || !outputs[i]) return 0;
+
+    *outputs[0] = capability->major;
+    *outputs[1] = capability->minor;
+    *outputs[2] = capability->patch;
+    return 1;
+}
+
 // CJ_OnPlayerConnect(playerid)
 static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
 {
@@ -497,7 +560,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     s_stateManager.Connect(playerId);
-
+    s_capabilities.Connect(playerId);
     return 1;
 }
 
@@ -522,6 +585,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerDisconnect(AMX* amx, cell* params)
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     s_stateManager.Disconnect(playerId);
+    s_capabilities.Disconnect(playerId);
     return 1;
 }
 
@@ -546,6 +610,10 @@ static const AMX_NATIVE_INFO kNatives[] =
     {"CJ_ResetCharacter", Native_CJ_ResetCharacter},
     {"CJ_GetRevision", Native_CJ_GetRevision},
     {"CJ_RefreshPlayer", Native_CJ_RefreshPlayer},
+    {"CJ_IsClientConnected", Native_CJ_IsClientConnected},
+    {"CJ_IsClientCompatible", Native_CJ_IsClientCompatible},
+    {"CJ_GetClientVersion", Native_CJ_GetClientVersion},
+    {"CJ_GetClientProtocol", Native_CJ_GetClientProtocol},
     {"CJ_OnPlayerConnect", Native_CJ_OnPlayerConnect},
     {"CJ_OnPlayerSpawn", Native_CJ_OnPlayerSpawn},
     {"CJ_OnPlayerDisconnect", Native_CJ_OnPlayerDisconnect},
@@ -606,6 +674,9 @@ extern "C"
 
     EXPORT void PLUGIN_CALL Unload()
     {
+        if (s_rakServer && s_helloRegistered)
+            samp_cj::server::legacy::UnregisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcClientHello);
+        s_helloRegistered = false;
         samp_cj::server::g_sendRpcFn = nullptr;
         s_loadedAmxs.clear();
         s_rakServer = nullptr;

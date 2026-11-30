@@ -89,3 +89,15 @@ set_target_properties(client_ped_applier_test PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
 )
 add_test(NAME client_ped_applier_test COMMAND client_ped_applier_test)
+
+add_executable(client_capability_test
+    ClientCapabilityTest.cpp
+)
+target_include_directories(client_capability_test PRIVATE
+    ${PROJECT_SOURCE_DIR}/shared/include
+)
+target_compile_features(client_capability_test PRIVATE cxx_std_17)
+set_target_properties(client_capability_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+)
+add_test(NAME client_capability_test COMMAND client_capability_test)

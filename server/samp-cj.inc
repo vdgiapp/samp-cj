@@ -76,6 +76,11 @@ native CJ_ResetCharacter(playerid);
 // Get current state revision.
 native CJ_GetRevision(playerid);
 
+native bool:CJ_IsClientConnected(playerid);
+native bool:CJ_IsClientCompatible(playerid);
+native CJ_GetClientVersion(playerid, &major, &minor, &patch);
+native CJ_GetClientProtocol(playerid);
+
 // Broadcast this player's authoritative full snapshot to all clients.
 native CJ_RefreshPlayer(playerid);
 
