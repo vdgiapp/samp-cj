@@ -61,11 +61,14 @@ namespace samp_cj::client
             using RegisterFn = void(__thiscall*)(void* self, int* id, void(*handler)(RPCParameters*));
 
             auto* vtbl = *reinterpret_cast<void***>(rakClient);
+            if (!vtbl || !vtbl[22]) return;
             auto regFn = reinterpret_cast<RegisterFn>(vtbl[22]);
             m_snapshotId = kRpcCJSnapshot;
             m_deltaId = kRpcCJDelta;
+            m_resetId = kRpcCJReset;
             regFn(rakClient, &m_snapshotId, &OnSnapshotRPC_Static);
             regFn(rakClient, &m_deltaId, &OnDeltaRPC_Static);
+            regFn(rakClient, &m_resetId, &OnResetRPC_Static);
 
             m_registered = true;
             s_instance = this;
@@ -81,6 +84,7 @@ namespace samp_cj::client
 
             unregFn(m_rakClient, &m_snapshotId);
             unregFn(m_rakClient, &m_deltaId);
+            unregFn(m_rakClient, &m_resetId);
 
             AbandonRegistration();
         }
@@ -105,6 +109,7 @@ namespace samp_cj::client
         bool m_registered = false;
         int m_snapshotId = 0;
         int m_deltaId = 0;
+        int m_resetId = 0;
 
         // Static instance pointer for static callbacks.
         static CJNetworkReceiver* s_instance;
@@ -121,6 +126,11 @@ namespace samp_cj::client
         static void OnDeltaRPC_Static(RPCParameters* rpc)
         {
             if (s_instance) s_instance->HandleDelta(rpc);
+        }
+
+        static void OnResetRPC_Static(RPCParameters* rpc)
+        {
+            if (s_instance) s_instance->HandleReset(rpc);
         }
 
         // --------------------------------------------------------
@@ -167,6 +177,19 @@ namespace samp_cj::client
             const auto id = static_cast<PlayerId>(playerId);
             if (m_stateManager.ApplyDelta(id, delta) == StateApplyResult::Accepted && m_stateAccepted)
                 m_stateAccepted(id);
+        }
+
+        void HandleReset(RPCParameters* rpc)
+        {
+            if (!rpc || !rpc->input || (rpc->numberOfBitsOfData % 8) != 0) return;
+            if (rpc->numberOfBitsOfData / 8 < 2) return;
+
+            std::uint16_t playerId = 0;
+            std::memcpy(&playerId, rpc->input, sizeof(playerId));
+
+            const auto id = static_cast<PlayerId>(playerId);
+            m_stateManager.RemovePlayer(id);
+            if (m_stateAccepted) m_stateAccepted(id);
         }
     };
 

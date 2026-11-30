@@ -143,7 +143,7 @@ namespace samp_cj::client
                 m_helloSent = false;
             }
 
-            if (rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
+            if (connected && rakClient && m_receiver && !m_receiver->IsRegisteredTo(rakClient))
                 m_receiver->Register(rakClient);
 
             std::uint16_t localPlayerId = 0;

@@ -25,6 +25,7 @@ namespace samp_cj::server
     // RPC IDs (must mirror client CJPacketIds.h values)
     constexpr int kRpcCJSnapshot = 200;
     constexpr int kRpcCJDelta = 201;
+    constexpr int kRpcCJReset = 203;
 
     // Pluggable send function.  Provided by LegacyEntry / OmpEntry
     // during Load().  Calling convention: broadcast to targetPlayerId
@@ -49,6 +50,13 @@ namespace samp_cj::server
         static void SendDeltaToAll(PlayerId aboutPlayerId, const std::vector<std::uint8_t>& delta)
         {
             Dispatch(kRpcCJDelta, 0xFFFF, aboutPlayerId, delta);
+        }
+
+        // Tell all clients to discard any cached state for `aboutPlayerId`.
+        static void SendResetToAll(PlayerId aboutPlayerId)
+        {
+            static const std::vector<std::uint8_t> empty;
+            Dispatch(kRpcCJReset, 0xFFFF, aboutPlayerId, empty);
         }
 
         // Send a snapshot for `aboutPlayerId` to one specific client.

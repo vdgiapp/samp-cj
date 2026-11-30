@@ -135,6 +135,8 @@ public:
                 ServerBroadcaster::SendSnapshotTo(playerId, otherId, snapshot);
         });
 
+        ServerBroadcaster::SendResetToAll(playerId);
+
         if (m_synchronizer.BuildSnapshot(playerId, snapshot))
             ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
     }

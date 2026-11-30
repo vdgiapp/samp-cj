@@ -5,7 +5,7 @@
 
 namespace samp_cj::protocol
 {
-    constexpr std::uint16_t kProtocolVersion = 3;
+    constexpr std::uint16_t kProtocolVersion = 4;
 
     enum class MessageType : std::uint8_t
     {

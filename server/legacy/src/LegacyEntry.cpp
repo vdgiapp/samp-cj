@@ -561,6 +561,7 @@ static cell AMX_NATIVE_CALL Native_CJ_OnPlayerConnect(AMX* amx, cell* params)
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     s_stateManager.Connect(playerId);
     s_capabilities.Connect(playerId);
+    samp_cj::server::ServerBroadcaster::SendResetToAll(playerId);
     return 1;
 }
 
