@@ -8,6 +8,9 @@ Server-authoritative CJ appearance and body synchronization for SA-MP and open.m
     <a href="https://youtu.be/WrRpOallYYs">
       <img src="https://markdown-videos-api.jorgenkh.no/youtube/WrRpOallYYs" alt="samp-cj test" title="samp-cj test" width="640" height="360"/>
     </a>
+    <a href="https://youtu.be/0gTttUzH5cU">
+      <img src="https://markdown-videos-api.jorgenkh.no/youtube/0gTttUzH5cU" alt="samp-cj test" title="samp-cj test" width="640" height="360"/>
+    </a>
     <img width="640" height="360" alt="d0920cf5-b5d4-47ec-b3b4-ef611766f84e" src="https://github.com/user-attachments/assets/cccfc235-7fa0-4833-a085-ada786834325" />
     <img width="640" height="360" alt="bbceefd1-38eb-49bb-812b-05321a8d642f" src="https://github.com/user-attachments/assets/a4f8830d-0369-411c-9537-82b8f2748c20" />
 </div>
