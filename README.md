@@ -121,7 +121,7 @@ The project intentionally does not scan client files, enforce installation, down
 - Exact supported multiplayer clients:
   - SA-MP 0.3.7-R1
   - SA-MP 0.3.7-R3-1
-  - SA-MP 0.3.7-R5
+  - SA-MP 0.3.7-R5-1
   - SA-MP 0.3.DL-1
 
 Unknown or modified `samp.dll` builds are not initialized because memory offsets are version-specific.
