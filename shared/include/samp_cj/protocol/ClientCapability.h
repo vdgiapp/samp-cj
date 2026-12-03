@@ -8,7 +8,6 @@
 
 namespace samp_cj::protocol
 {
-    constexpr std::uint8_t kRpcClientHello = 202;
     constexpr std::size_t kClientHelloPayloadSize = 8;
 
     struct ClientCapability

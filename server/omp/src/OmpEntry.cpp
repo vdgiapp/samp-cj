@@ -60,7 +60,7 @@ namespace samp_cj::server::omp
             if (m_core)
             {
                 m_core->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
-                m_core->addPerRPCInEventHandler<protocol::kRpcClientHello>(this);
+                m_core->addPerRPCInEventHandler<protocol::kRpcCJ>(this);
                 m_core->logLn(LogLevel::Message, "[samp-cj] open.mp component loaded.");
             }
         }
@@ -99,7 +99,7 @@ namespace samp_cj::server::omp
             }
             if (m_core)
             {
-                m_core->removePerRPCInEventHandler<protocol::kRpcClientHello>(this);
+                m_core->removePerRPCInEventHandler<protocol::kRpcCJ>(this);
                 m_core->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
                 m_core = nullptr;
             }
@@ -148,6 +148,8 @@ namespace samp_cj::server::omp
             m_capabilities.Disconnect(playerId);
         }
 
+        // Returns true to let other handlers on RPC 200 see the packet.
+        // Only a packet carrying our envelope and a ClientHello is consumed.
         bool onReceive(IPlayer& player, NetworkBitStream& bitStream) override
         {
             struct BitStreamPrefix
@@ -159,9 +161,17 @@ namespace samp_cj::server::omp
             };
 
             const auto& stream = reinterpret_cast<const BitStreamPrefix&>(bitStream);
-            if (stream.numberOfBitsUsed < 0 || (stream.numberOfBitsUsed % 8) != 0) return true;
-            m_capabilities.AcceptHello(static_cast<PlayerId>(player.getID()), stream.data, static_cast<std::size_t>(stream.numberOfBitsUsed / 8));
-            return true;
+            if (stream.numberOfBitsUsed < 0 || (stream.numberOfBitsUsed % 8) != 0 || !stream.data) return true;
+
+            const std::size_t size = static_cast<std::size_t>(stream.numberOfBitsUsed / 8);
+            protocol::EnvelopeType type{};
+            const std::uint8_t* payload = nullptr;
+            std::size_t payloadSize = 0;
+            if (!protocol::ParseEnvelope(stream.data, size, type, payload, payloadSize)) return true;
+            if (type != protocol::EnvelopeType::ClientHello) return true;
+
+            m_capabilities.AcceptHello(static_cast<PlayerId>(player.getID()), payload, payloadSize);
+            return false;
         }
 
         // -----------------------------------------------------------------

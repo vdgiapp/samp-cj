@@ -6,7 +6,7 @@
 #include <functional>
 #include <vector>
 
-#include "CJPacketIds.h"
+#include "samp_cj/protocol/Envelope.h"
 
 #include "samp_cj/client/ClientPlayerStateManager.h"
 #include "samp_cj/client/ClientPedApplier.h"
@@ -62,12 +62,8 @@ namespace samp_cj::client
             auto* vtbl = *reinterpret_cast<void***>(rakClient);
             if (!vtbl || !vtbl[22]) return;
             auto regFn = reinterpret_cast<RegisterFn>(vtbl[22]);
-            m_snapshotId = kRpcCJSnapshot;
-            m_deltaId = kRpcCJDelta;
-            m_resetId = kRpcCJReset;
-            regFn(rakClient, &m_snapshotId, &OnSnapshotRPC_Static);
-            regFn(rakClient, &m_deltaId, &OnDeltaRPC_Static);
-            regFn(rakClient, &m_resetId, &OnResetRPC_Static);
+            m_rpcId = protocol::kRpcCJ;
+            regFn(rakClient, &m_rpcId, &OnCJRPC_Static);
 
             m_registered = true;
             s_instance = this;
@@ -81,9 +77,7 @@ namespace samp_cj::client
             auto* vtbl = *reinterpret_cast<void***>(m_rakClient);
             auto unregFn = reinterpret_cast<UnregisterFn>(vtbl[24]);
 
-            unregFn(m_rakClient, &m_snapshotId);
-            unregFn(m_rakClient, &m_deltaId);
-            unregFn(m_rakClient, &m_resetId);
+            unregFn(m_rakClient, &m_rpcId);
 
             AbandonRegistration();
         }
@@ -106,9 +100,7 @@ namespace samp_cj::client
 
         void* m_rakClient = nullptr;
         bool m_registered = false;
-        int m_snapshotId = 0;
-        int m_deltaId = 0;
-        int m_resetId = 0;
+        int m_rpcId = 0;
 
         // Static instance pointer for static callbacks.
         static CJNetworkReceiver* s_instance;
@@ -117,31 +109,38 @@ namespace samp_cj::client
         // Static RPC callbacks (called by RakNet)
         // --------------------------------------------------------
 
-        static void OnSnapshotRPC_Static(RPCParameters* rpc)
+        static void OnCJRPC_Static(RPCParameters* rpc)
         {
-            if (s_instance) s_instance->HandleSnapshot(rpc);
+            if (s_instance) s_instance->HandleEnvelope(rpc);
         }
 
-        static void OnDeltaRPC_Static(RPCParameters* rpc)
+        // Dispatches by envelope type. Packets without our magic are ignored
+        // so other plugins' RPCs on the same ID are not affected.
+        void HandleEnvelope(RPCParameters* rpc)
         {
-            if (s_instance) s_instance->HandleDelta(rpc);
-        }
+            if (!rpc || !rpc->input || (rpc->numberOfBitsOfData % 8) != 0) return;
 
-        static void OnResetRPC_Static(RPCParameters* rpc)
-        {
-            if (s_instance) s_instance->HandleReset(rpc);
+            const std::size_t size = static_cast<std::size_t>(rpc->numberOfBitsOfData) / 8;
+            protocol::EnvelopeType type{};
+            const std::uint8_t* body = nullptr;
+            std::size_t bodySize = 0;
+            if (!protocol::ParseEnvelope(reinterpret_cast<const std::uint8_t*>(rpc->input), size, type, body, bodySize)) return;
+
+            switch (type)
+            {
+                case protocol::EnvelopeType::Snapshot: HandleSnapshot(body, bodySize); break;
+                case protocol::EnvelopeType::Delta: HandleDelta(body, bodySize); break;
+                case protocol::EnvelopeType::Reset: HandleReset(body, bodySize); break;
+                default: break;
+            }
         }
 
         // --------------------------------------------------------
         // Payload handlers
         // --------------------------------------------------------
 
-        void HandleSnapshot(RPCParameters* rpc)
+        void HandleSnapshot(const std::uint8_t* raw, std::size_t size)
         {
-            if (!rpc || !rpc->input || (rpc->numberOfBitsOfData % 8) != 0) return;
-            const auto* raw = reinterpret_cast<const std::uint8_t*>(rpc->input);
-            const std::size_t size = static_cast<std::size_t>(rpc->numberOfBitsOfData) / 8;
-
             if (size < 2) return;
 
             std::uint16_t playerId = 0;
@@ -157,12 +156,8 @@ namespace samp_cj::client
                 m_stateAccepted(id);
         }
 
-        void HandleDelta(RPCParameters* rpc)
+        void HandleDelta(const std::uint8_t* raw, std::size_t size)
         {
-            if (!rpc || !rpc->input || (rpc->numberOfBitsOfData % 8) != 0) return;
-            const auto* raw = reinterpret_cast<const std::uint8_t*>(rpc->input);
-            const std::size_t size = static_cast<std::size_t>(rpc->numberOfBitsOfData) / 8;
-
             if (size < 2) return;
 
             std::uint16_t playerId = 0;
@@ -178,13 +173,12 @@ namespace samp_cj::client
                 m_stateAccepted(id);
         }
 
-        void HandleReset(RPCParameters* rpc)
+        void HandleReset(const std::uint8_t* raw, std::size_t size)
         {
-            if (!rpc || !rpc->input || (rpc->numberOfBitsOfData % 8) != 0) return;
-            if (rpc->numberOfBitsOfData / 8 < 2) return;
+            if (size < 2) return;
 
             std::uint16_t playerId = 0;
-            std::memcpy(&playerId, rpc->input, sizeof(playerId));
+            std::memcpy(&playerId, raw, sizeof(playerId));
 
             const auto id = static_cast<PlayerId>(playerId);
             m_stateManager.RemovePlayer(id);

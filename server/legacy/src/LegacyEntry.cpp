@@ -144,14 +144,23 @@ static samp_cj::server::ClientCapabilityManager s_capabilities;
 // ODR definition for the extern declared in ServerBroadcaster.h
 samp_cj::server::SendRpcFn samp_cj::server::g_sendRpcFn = nullptr;
 
-static void OnClientHello(samp_cj::server::legacy::IncomingRPCParameters* parameters)
+// Legacy RPC handlers return void, so this handler cannot stop delivery to
+// other plugins. It only acts on packets carrying the samp-cj envelope.
+static void OnCJRpc(samp_cj::server::legacy::IncomingRPCParameters* parameters)
 {
     if (!parameters || !s_rakServer || (parameters->numberOfBitsOfData % 8) != 0) return;
+
+    samp_cj::protocol::EnvelopeType type{};
+    const std::uint8_t* body = nullptr;
+    std::size_t bodySize = 0;
+    const std::size_t size = parameters->numberOfBitsOfData / 8;
+    if (!samp_cj::protocol::ParseEnvelope(parameters->input, size, type, body, bodySize)) return;
+    if (type != samp_cj::protocol::EnvelopeType::ClientHello) return;
 
     const int playerId = samp_cj::server::legacy::GetPlayerIndex(s_rakServer, parameters->sender);
     if (playerId < 0) return;
 
-    s_capabilities.AcceptHello(static_cast<samp_cj::server::PlayerId>(playerId), parameters->input, parameters->numberOfBitsOfData / 8);
+    s_capabilities.AcceptHello(static_cast<samp_cj::server::PlayerId>(playerId), body, bodySize);
 }
 
 static bool EnsureRakServer()
@@ -160,7 +169,7 @@ static bool EnsureRakServer()
 
     if (s_rakServer && !s_helloRegistered)
     {
-        samp_cj::server::legacy::RegisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcClientHello, &OnClientHello);
+        samp_cj::server::legacy::RegisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcCJ, &OnCJRpc);
         s_helloRegistered = true;
     }
 
@@ -688,7 +697,7 @@ extern "C"
     {
         if (s_rakServer && s_helloRegistered)
         {
-            samp_cj::server::legacy::UnregisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcClientHello);
+            samp_cj::server::legacy::UnregisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcCJ);
         }
         s_helloRegistered = false;
         samp_cj::server::g_sendRpcFn = nullptr;

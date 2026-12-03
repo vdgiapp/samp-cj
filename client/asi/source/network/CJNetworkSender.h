@@ -27,12 +27,14 @@ namespace samp_cj::client
         {
             if (!rakClient) return false;
 
-            std::uint8_t payload[protocol::kClientHelloPayloadSize]{};
-            protocol::SerializeClientHello(payload);
+            std::uint8_t hello[protocol::kClientHelloPayloadSize]{};
+            protocol::SerializeClientHello(hello);
+
+            const auto envelope = protocol::WrapEnvelope(protocol::EnvelopeType::ClientHello, hello, sizeof(hello));
 
             RakBitStream stream;
-            std::memcpy(stream.stackData, payload, sizeof(payload));
-            stream.numberOfBitsUsed = static_cast<int>(sizeof(payload) * 8);
+            std::memcpy(stream.stackData, envelope.data(), envelope.size());
+            stream.numberOfBitsUsed = static_cast<int>(envelope.size() * 8);
 
             auto** vtable = *reinterpret_cast<void***>(rakClient);
             if (!vtable || !vtable[25]) return false;
@@ -41,7 +43,7 @@ namespace samp_cj::client
                 void*, int*, RakBitStream*, int, int, char, bool);
             auto function = reinterpret_cast<RpcFn>(vtable[25]);
 
-            int rpcId = protocol::kRpcClientHello;
+            int rpcId = protocol::kRpcCJ;
             return function(rakClient, &rpcId, &stream, 1, 9, 0, false);
         }
     };

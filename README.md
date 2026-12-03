@@ -77,7 +77,7 @@ public OnCJBodyChanged(playerid, Float:fat, Float:muscle)
 
 You can find textures, models, and other components for CJ [in this wiki](https://wiki.multitheftauto.com/wiki/CJ_Clothes).
 
-All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation. The ASI sends a capability handshake (RPC `202`) with its plugin and protocol versions; the server exposes it to Pawn, and each gamemode decides whether to allow, warn, or kick an absent or incompatible client.
+All connected viewers need the client ASI to render the extra CJ state. A player without the ASI can still connect, but will only see the ordinary skin `0` representation. The ASI sends a capability handshake (RPC `200`, envelope type `ClientHello`) with its plugin and protocol versions; the server exposes it to Pawn, and each gamemode decides whether to allow, warn, or kick an absent or incompatible client.
 
 ## Features
 
@@ -109,7 +109,7 @@ Appearance is stored independently from the live GTA ped. Respawn, stream-out, o
 - Valid GTA SA clothing texture/model names.
 - Persistence if outfits must survive a server restart or reconnect; this project keeps runtime state only.
 - Distribution/installation of `samp-cj.asi` to clients that should see synchronized CJ visuals.
-- Avoidance of RPC ID `200`/`201` conflicts with other custom extensions.
+- Avoidance of RPC ID `200` conflicts with other custom extensions. All samp-cj traffic uses this single ID; packets are identified by the `'C' 'J'` envelope magic, and packets without it are left for other plugins.
 
 The project intentionally does not scan client files, enforce installation, download clothing assets, or add custom models. It synchronizes names already present in the standard GTA SA CJ clothing system.
 
@@ -137,7 +137,7 @@ Unknown or modified `samp.dll` builds are not initialized because memory offsets
 
 Legacy x64 presets remain available for compatibility experiments, but official legacy SA-MP and its RakServer ABI are 32-bit. Do not load `samp-cj-legacy` through open.mp `pawn.legacy_plugins`; open.mp must use the native `samp-cj-omp` component.
 
-RPC IDs `200` and `201` are project-specific and must not collide with another installed extension.
+RPC ID `200` is project-specific and must not collide with another installed extension. Packets without the `'C' 'J'` magic are ignored and not consumed, so other plugins on the same ID keep working.
 
 ## Dependencies
 
