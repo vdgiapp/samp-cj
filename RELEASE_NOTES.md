@@ -1,5 +1,21 @@
 # SAMP CJ Release Notes
 
+## v1.0.4
+
+Single RPC ID for all samp-cj traffic, so other plugins on the same server do not collide with it.
+
+Changes:
+
+- All messages use RPC `200`. Each payload starts with the envelope `'C' 'J'` followed by a type byte: `1` snapshot, `2` delta, `3` reset, `4` client hello. Previously four IDs were used (200, 201, 202, 203).
+- open.mp: the component registers RPC `200` and only consumes client hello packets carrying the envelope. Other packets return `true`, so other handlers on the same RPC still receive them.
+- Legacy SA-MP: the plugin registers RPC `200` and ignores packets without the envelope. Legacy RakNet handlers return `void`, so they cannot stop delivery to other plugins.
+- Client ASI: one RPC handler; packets without the envelope are ignored.
+- Server logs report the plugin version (1.0.4, protocol 6).
+
+Compatibility:
+
+- Wire protocol is version 6. Client and server must both be v1.0.4. v1.0.3 and earlier clients do not work with this server, and the reverse.
+
 ## v1.0.3
 
 Server logs now report the real plugin version:
