@@ -21,12 +21,9 @@ namespace samp_cj::protocol
         Appearance = 1 << 1
     };
 
-    constexpr std::uint8_t kDeltaBodyFlag =
-        static_cast<std::uint8_t>(DeltaFlags::Body);
+    constexpr std::uint8_t kDeltaBodyFlag = static_cast<std::uint8_t>(DeltaFlags::Body);
 
-    constexpr std::uint8_t kDeltaAppearanceFlag =
-        static_cast<std::uint8_t>(DeltaFlags::Appearance);
+    constexpr std::uint8_t kDeltaAppearanceFlag = static_cast<std::uint8_t>(DeltaFlags::Appearance);
 
-    constexpr std::uint8_t kValidDeltaFlags =
-        kDeltaBodyFlag | kDeltaAppearanceFlag;
+    constexpr std::uint8_t kValidDeltaFlags = kDeltaBodyFlag | kDeltaAppearanceFlag;
 }

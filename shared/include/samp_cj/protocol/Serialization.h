@@ -16,10 +16,7 @@ namespace samp_cj::protocol
     constexpr std::uint8_t kMaxTextureNameLength = 64;
     constexpr std::uint8_t kMaxModelNameLength = 64;
 
-    constexpr std::size_t kPlayerCJStateMaxPayloadSize =
-        2 + 4 + 4 + 4 + 1 +
-        character::kComponentCount *
-            (1 + kMaxTextureNameLength + 1 + kMaxModelNameLength);
+    constexpr std::size_t kPlayerCJStateMaxPayloadSize = 2 + 4 + 4 + 4 + 1 + character::kComponentCount * (1 + kMaxTextureNameLength + 1 + kMaxModelNameLength);
 
     // ---------------------------------------------------------
     // Validation
@@ -27,14 +24,11 @@ namespace samp_cj::protocol
 
     inline bool IsValidAsciiName(const std::string &value, std::size_t maxLength)
     {
-        if (value.empty() || value.size() > maxLength)
-            return false;
-
+        if (value.empty() || value.size() > maxLength) return false;
         for (unsigned char c : value)
         {
             // Printable ASCII, excluding whitespace and control chars.
-            if (c < 0x21 || c > 0x7E)
-                return false;
+            if (c < 0x21 || c > 0x7E) return false;
         }
 
         return true;
@@ -44,28 +38,21 @@ namespace samp_cj::protocol
     {
         const bool textureEmpty = component.textureName.empty();
         const bool modelEmpty = component.modelName.empty();
-
         // Both empty means an unused slot.
-        if (textureEmpty && modelEmpty)
-            return true;
-
+        if (textureEmpty && modelEmpty) return true;
         // A component must have both names.
-        if (textureEmpty || modelEmpty)
-            return false;
+        if (textureEmpty || modelEmpty) return false;
 
-        return IsValidAsciiName(component.textureName, kMaxTextureNameLength) &&
-            IsValidAsciiName(component.modelName, kMaxModelNameLength);
+        return IsValidAsciiName(component.textureName, kMaxTextureNameLength) && IsValidAsciiName(component.modelName, kMaxModelNameLength);
     }
 
     inline bool IsValidPlayerCJState(const character::PlayerCJState &state)
     {
-        if (!state.IsValid())
-            return false;
+        if (!state.IsValid()) return false;
 
         for (const auto &component : state.appearance.components)
         {
-            if (!IsValidComponent(component))
-                return false;
+            if (!IsValidComponent(component)) return false;
         }
 
         return true;
@@ -77,7 +64,7 @@ namespace samp_cj::protocol
 
     class BinaryWriter
     {
-    public:
+        public:
         void WriteU8(std::uint8_t value)
         {
             _data.push_back(value);
@@ -86,7 +73,6 @@ namespace samp_cj::protocol
         void WriteU16(std::uint16_t value)
         {
             _data.push_back(static_cast<std::uint8_t>(value & 0xFF));
-
             _data.push_back(static_cast<std::uint8_t>((value >> 8) & 0xFF));
         }
 
@@ -108,13 +94,13 @@ namespace samp_cj::protocol
 
         bool WriteString(const std::string &value, std::size_t maxLength)
         {
-            if (value.size() > maxLength || value.size() > 255)
-                return false;
+            if (value.size() > maxLength || value.size() > 255) return false;
 
             WriteU8(static_cast<std::uint8_t>(value.size()));
-
             for (unsigned char c : value)
+            {
                 WriteU8(c);
+            }
 
             return true;
         }
@@ -124,7 +110,7 @@ namespace samp_cj::protocol
             return _data;
         }
 
-    private:
+        private:
         std::vector<std::uint8_t> _data;
     };
 
@@ -134,15 +120,15 @@ namespace samp_cj::protocol
 
     class BinaryReader
     {
-    public:
+        public:
         explicit BinaryReader(const std::vector<std::uint8_t> &data) : _data(data), _offset(0)
         {
+
         }
 
         bool ReadU8(std::uint8_t &value)
         {
-            if (Remaining() < 1)
-                return false;
+            if (Remaining() < 1) return false;
 
             value = _data[_offset++];
             return true;
@@ -150,21 +136,16 @@ namespace samp_cj::protocol
 
         bool ReadU16(std::uint16_t &value)
         {
-            if (Remaining() < 2)
-                return false;
+            if (Remaining() < 2) return false;
 
-            value =
-                static_cast<std::uint16_t>(_data[_offset]) |
-                (static_cast<std::uint16_t>(_data[_offset + 1]) << 8);
-
+            value = static_cast<std::uint16_t>(_data[_offset]) | (static_cast<std::uint16_t>(_data[_offset + 1]) << 8);
             _offset += 2;
             return true;
         }
 
         bool ReadU32(std::uint32_t &value)
         {
-            if (Remaining() < 4)
-                return false;
+            if (Remaining() < 4) return false;
 
             value =
                 static_cast<std::uint32_t>(_data[_offset]) |
@@ -188,22 +169,15 @@ namespace samp_cj::protocol
         bool ReadString(std::string &value, std::size_t maxLength)
         {
             std::uint8_t length = 0;
-
-            if (!ReadU8(length))
-                return false;
-
-            if (length > maxLength || Remaining() < length)
-                return false;
+            if (!ReadU8(length)) return false;
+            if (length > maxLength || Remaining() < length) return false;
 
             value.clear();
             value.reserve(length);
-
             for (std::uint8_t i = 0; i < length; ++i)
             {
                 const std::uint8_t c = _data[_offset++];
-
-                if (c < 0x21 || c > 0x7E)
-                    return false;
+                if (c < 0x21 || c > 0x7E) return false;
 
                 value.push_back(static_cast<char>(c));
             }
@@ -216,7 +190,7 @@ namespace samp_cj::protocol
             return _data.size() - _offset;
         }
 
-    private:
+        private:
         const std::vector<std::uint8_t> &_data;
         std::size_t _offset;
     };
@@ -228,27 +202,19 @@ namespace samp_cj::protocol
     inline bool SerializePlayerCJState(const character::PlayerCJState &state, std::vector<std::uint8_t> &output)
     {
         output.clear();
-
-        if (!IsValidPlayerCJState(state))
-            return false;
+        if (!IsValidPlayerCJState(state))return false;
 
         BinaryWriter writer;
-
         writer.WriteU16(kProtocolVersion);
         writer.WriteU32(state.revision);
-
         writer.WriteFloat(state.body.fat);
         writer.WriteFloat(state.body.muscle);
-
         writer.WriteU8(static_cast<std::uint8_t>(character::kComponentCount));
 
         for (const auto &component : state.appearance.components)
         {
-            if (!writer.WriteString(component.textureName, kMaxTextureNameLength))
-                return false;
-
-            if (!writer.WriteString(component.modelName, kMaxModelNameLength))
-                return false;
+            if (!writer.WriteString(component.textureName, kMaxTextureNameLength)) return false;
+            if (!writer.WriteString(component.modelName, kMaxModelNameLength)) return false;
         }
 
         output = writer.GetData();
@@ -261,8 +227,7 @@ namespace samp_cj::protocol
 
     inline bool DeserializePlayerCJState(const std::vector<std::uint8_t> &input, character::PlayerCJState &output)
     {
-        if (input.empty() || input.size() > kPlayerCJStateMaxPayloadSize)
-            return false;
+        if (input.empty() || input.size() > kPlayerCJStateMaxPayloadSize) return false;
 
         BinaryReader reader(input);
 
@@ -279,31 +244,17 @@ namespace samp_cj::protocol
         {
             return false;
         }
-
-        if (version != kProtocolVersion)
-            return false;
-
-        if (componentCount != character::kComponentCount)
-            return false;
-
+        if (version != kProtocolVersion) return false;
+        if (componentCount != character::kComponentCount) return false;
         for (auto &component : temporary.appearance.components)
         {
-            if (!reader.ReadString(component.textureName, kMaxTextureNameLength))
-                return false;
-
-            if (!reader.ReadString(component.modelName, kMaxModelNameLength))
-                return false;
-
-            if (!IsValidComponent(component))
-                return false;
+            if (!reader.ReadString(component.textureName, kMaxTextureNameLength)) return false;
+            if (!reader.ReadString(component.modelName, kMaxModelNameLength)) return false;
+            if (!IsValidComponent(component)) return false;
         }
-
         // Reject truncated data and unexpected trailing bytes.
-        if (reader.Remaining() != 0)
-            return false;
-
-        if (!temporary.IsValid())
-            return false;
+        if (reader.Remaining() != 0) return false;
+        if (!temporary.IsValid()) return false;
 
         // Commit only after the entire payload is valid.
         output = std::move(temporary);

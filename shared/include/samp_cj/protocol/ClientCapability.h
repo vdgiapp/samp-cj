@@ -52,10 +52,8 @@ namespace samp_cj::protocol
 
         auto read = [input](std::size_t offset)
         {
-            return static_cast<std::uint16_t>(input[offset]) |
-                (static_cast<std::uint16_t>(input[offset + 1]) << 8);
+            return static_cast<std::uint16_t>(input[offset]) | (static_cast<std::uint16_t>(input[offset + 1]) << 8);
         };
-
         output.connected = true;
         output.major = read(0);
         output.minor = read(2);

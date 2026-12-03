@@ -15,59 +15,42 @@ namespace samp_cj::client
 
     class RevisionTracker
     {
-    public:
+        public:
         // Check whether candidate revision is newer.
         // Supports uint32_t wraparound.
-        static bool IsNewer(
-            std::uint32_t candidate,
-            std::uint32_t current)
+        static bool IsNewer(std::uint32_t candidate, std::uint32_t current)
         {
             const std::uint32_t difference = candidate - current;
 
-            return difference != 0 &&
-                   difference < 0x80000000u;
+            return difference != 0 && difference < 0x80000000u;
         }
 
         // Register or update revision after receiving a full snapshot.
-        bool AcceptSnapshot(
-            std::uint32_t playerId,
-            std::uint32_t revision)
+        bool AcceptSnapshot(std::uint32_t playerId, std::uint32_t revision)
         {
             auto it = m_revisions.find(playerId);
-
             if (it == m_revisions.end())
             {
                 m_revisions.emplace(playerId, revision);
                 return true;
             }
-
             // Reject an older snapshot.
-            if (revision != it->second &&
-                !IsNewer(revision, it->second))
-            {
-                return false;
-            }
+            if (revision != it->second && !IsNewer(revision, it->second)) return false;
 
             // Equal revision is allowed for snapshot refresh.
             it->second = revision;
+
             return true;
         }
 
         // Check and update revision after receiving a delta.
-        RevisionCheckResult AcceptDelta(
-            std::uint32_t playerId,
-            std::uint32_t revision)
+        RevisionCheckResult AcceptDelta(std::uint32_t playerId, std::uint32_t revision)
         {
             auto it = m_revisions.find(playerId);
-
-            if (it == m_revisions.end())
-                return RevisionCheckResult::NoSnapshot;
-
-            if (!IsNewer(revision, it->second))
-                return RevisionCheckResult::NotNewer;
+            if (it == m_revisions.end()) return RevisionCheckResult::NoSnapshot;
+            if (!IsNewer(revision, it->second)) return RevisionCheckResult::NotNewer;
 
             it->second = revision;
-
             return RevisionCheckResult::Accepted;
         }
 
@@ -78,14 +61,10 @@ namespace samp_cj::client
         }
 
         // Get the last accepted revision.
-        bool GetRevision(
-            std::uint32_t playerId,
-            std::uint32_t &revision) const
+        bool GetRevision(std::uint32_t playerId, std::uint32_t &revision) const
         {
             auto it = m_revisions.find(playerId);
-
-            if (it == m_revisions.end())
-                return false;
+            if (it == m_revisions.end()) return false;
 
             revision = it->second;
             return true;
@@ -108,7 +87,7 @@ namespace samp_cj::client
             return m_revisions.size();
         }
 
-    private:
+        private:
         std::unordered_map<std::uint32_t, std::uint32_t> m_revisions;
     };
 }

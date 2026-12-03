@@ -43,10 +43,9 @@ namespace samp_cj::client
     class CJNetworkReceiver
     {
         public:
-        CJNetworkReceiver(ClientPlayerStateManager& stateManager, std::function<void(PlayerId)> stateAccepted) :
-            m_stateManager(stateManager),
-            m_stateAccepted(std::move(stateAccepted))
+        CJNetworkReceiver(ClientPlayerStateManager& stateManager, std::function<void(PlayerId)> stateAccepted) : m_stateManager(stateManager), m_stateAccepted(std::move(stateAccepted))
         {
+            
         }
 
         // Call once after RakClientInterface is available.

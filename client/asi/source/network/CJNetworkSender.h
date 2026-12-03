@@ -22,7 +22,7 @@ namespace samp_cj::client
 
     class CJNetworkSender
     {
-    public:
+        public:
         static bool SendHello(void* rakClient)
         {
             if (!rakClient) return false;

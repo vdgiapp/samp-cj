@@ -19,17 +19,18 @@ namespace samp_cj::server::legacy
 
     class BitStream
     {
-    public:
-        BitStream()
-            : m_numberOfBitsAllocated(kStackAllocationSize * 8),
-              m_data(m_stackData)
+        public:
+        BitStream() : m_numberOfBitsAllocated(kStackAllocationSize * 8), m_data(m_stackData)
         {
+
         }
 
         ~BitStream()
         {
             if (m_data != m_stackData)
+            {
                 std::free(m_data);
+            }
         }
 
         BitStream(const BitStream&) = delete;
@@ -47,7 +48,7 @@ namespace samp_cj::server::legacy
             return true;
         }
 
-    private:
+        private:
         static constexpr int kStackAllocationSize = 256;
 
         bool EnsureCapacity(int additionalBits)
@@ -102,12 +103,7 @@ namespace samp_cj::server::legacy
         ReliableOrdered = 9
     };
 
-    inline bool SendRpc(
-        void* rakServer,
-        std::uint8_t rpcId,
-        std::uint16_t targetPlayerId,
-        const std::uint8_t* data,
-        std::size_t size)
+    inline bool SendRpc(void* rakServer, std::uint8_t rpcId, std::uint16_t targetPlayerId, const std::uint8_t* data, std::size_t size)
     {
         if (!rakServer) return false;
 
@@ -120,15 +116,6 @@ namespace samp_cj::server::legacy
 
         auto** vtable = *reinterpret_cast<void***>(rakServer);
         auto function = reinterpret_cast<RpcFn>(vtable[kRpcVtableIndex]);
-        return function(
-            rakServer,
-            &rpcId,
-            &stream,
-            static_cast<int>(PacketPriority::High),
-            static_cast<int>(PacketReliability::ReliableOrdered),
-            0,
-            destination,
-            broadcast,
-            false);
+        return function(rakServer, &rpcId, &stream, static_cast<int>(PacketPriority::High), static_cast<int>(PacketReliability::ReliableOrdered), 0, destination, broadcast, false);
     }
 }

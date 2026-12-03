@@ -8,11 +8,11 @@
 #include <cstring>
 
 #if defined(_WIN32)
-#    define AMXAPI __stdcall
-#    define AMX_NATIVE_CALL
+#define AMXAPI __stdcall
+#define AMX_NATIVE_CALL
 #else
-#    define AMXAPI
-#    define AMX_NATIVE_CALL
+#define AMXAPI
+#define AMX_NATIVE_CALL
 #endif
 
 using cell  = std::int32_t;
@@ -21,9 +21,9 @@ using ucell = std::uint32_t;
 struct tagAMX;
 using AMX = tagAMX;
 
-using AMX_NATIVE   = cell (AMX_NATIVE_CALL *)(AMX* amx, const cell* params);
+using AMX_NATIVE = cell (AMX_NATIVE_CALL *)(AMX* amx, const cell* params);
 using AMX_CALLBACK = int (AMXAPI *)(AMX* amx, cell index, cell* result, const cell* params);
-using AMX_DEBUG    = int (AMXAPI *)(AMX* amx);
+using AMX_DEBUG = int (AMXAPI *)(AMX* amx);
 
 struct tagAMX_NATIVE_INFO
 {

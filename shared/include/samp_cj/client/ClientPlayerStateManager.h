@@ -24,96 +24,59 @@ namespace samp_cj::client
 
     class ClientPlayerStateManager
     {
-    public:
-        StateApplyResult ApplySnapshot(
-            PlayerId playerId,
-            const character::PlayerCJState& snapshot)
+        public:
+        StateApplyResult ApplySnapshot(PlayerId playerId, const character::PlayerCJState& snapshot)
         {
-            if (!protocol::IsValidPlayerCJState(snapshot))
-                return StateApplyResult::InvalidData;
+            if (!protocol::IsValidPlayerCJState(snapshot)) return StateApplyResult::InvalidData;
 
             auto it = m_states.find(playerId);
-
             if (it != m_states.end())
             {
-                if (!m_revisionTracker.AcceptSnapshot(
-                    playerId,
-                    snapshot.revision))
-                {
-                    return StateApplyResult::NotNewer;
-                }
+                if (!m_revisionTracker.AcceptSnapshot(playerId, snapshot.revision)) return StateApplyResult::NotNewer;
 
                 it->second = snapshot;
                 return StateApplyResult::Accepted;
             }
 
-            if (!m_revisionTracker.AcceptSnapshot(
-                playerId,
-                snapshot.revision))
-            {
-                return StateApplyResult::NotNewer;
-            }
+            if (!m_revisionTracker.AcceptSnapshot(playerId, snapshot.revision)) return StateApplyResult::NotNewer;
 
             m_states.emplace(playerId, snapshot);
 
             return StateApplyResult::Accepted;
         }
 
-        StateApplyResult ApplyDelta(
-            PlayerId playerId,
-            const character::PlayerCJDelta& delta)
+        StateApplyResult ApplyDelta(PlayerId playerId, const character::PlayerCJDelta& delta)
         {
-            if (!character::IsValidPlayerCJDelta(delta))
-                return StateApplyResult::InvalidData;
+            if (!character::IsValidPlayerCJDelta(delta)) return StateApplyResult::InvalidData;
 
             auto it = m_states.find(playerId);
+            if (it == m_states.end()) return StateApplyResult::NoSnapshot;
 
-            if (it == m_states.end())
-                return StateApplyResult::NoSnapshot;
-
-            const RevisionCheckResult revisionResult =
-                m_revisionTracker.AcceptDelta(
-                    playerId,
-                    delta.revision);
-
-            if (revisionResult == RevisionCheckResult::NoSnapshot)
-                return StateApplyResult::NoSnapshot;
-
-            if (revisionResult == RevisionCheckResult::NotNewer)
-                return StateApplyResult::NotNewer;
+            const RevisionCheckResult revisionResult = m_revisionTracker.AcceptDelta(playerId, delta.revision);
+            if (revisionResult == RevisionCheckResult::NoSnapshot) return StateApplyResult::NoSnapshot;
+            if (revisionResult == RevisionCheckResult::NotNewer) return StateApplyResult::NotNewer;
 
             character::PlayerCJState& state = it->second;
-
-            if (delta.HasBody())
-                state.body = delta.body;
-
+            if (delta.HasBody()) state.body = delta.body;
             if (delta.HasAppearance())
             {
-                for (std::size_t i = 0;
-                     i < character::kComponentCount;
-                     ++i)
+                for (std::size_t i = 0; i < character::kComponentCount; ++i)
                 {
-                    if (!delta.changedComponents[i])
-                        continue;
+                    if (!delta.changedComponents[i]) continue;
 
-                    state.appearance.components[i] =
-                        delta.components[i];
+                    state.appearance.components[i] = delta.components[i];
                 }
             }
 
             state.revision = delta.revision;
-
             return StateApplyResult::Accepted;
         }
 
-        const character::PlayerCJState* Find(
-            PlayerId playerId) const
+        const character::PlayerCJState* Find(PlayerId playerId) const
         {
             auto it = m_states.find(playerId);
 
-            if (it == m_states.end())
-                return nullptr;
-
+            if (it == m_states.end()) return nullptr;
             return &it->second;
         }
 
@@ -138,7 +101,9 @@ namespace samp_cj::client
         void ForEachState(Visitor&& visitor) const
         {
             for (const auto& entry : m_states)
+            {
                 visitor(entry.first, entry.second);
+            }
         }
 
         std::size_t GetPlayerCount() const
@@ -146,7 +111,7 @@ namespace samp_cj::client
             return m_states.size();
         }
 
-    private:
+        private:
         std::unordered_map<PlayerId, character::PlayerCJState> m_states;
         RevisionTracker m_revisionTracker;
     };

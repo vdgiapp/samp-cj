@@ -90,6 +90,8 @@ static bool s_helloRegistered = false;
 #include "samp_cj/character/BodyState.h"
 #include "samp_cj/protocol/Serialization.h"
 #include "samp_cj/protocol/DeltaSerialization.h"
+#include "samp_cj/protocol/Protocol.h"
+#include "samp_cj/protocol/Version.h"
 #include "samp_cj/server/ServerBroadcaster.h"
 
 static float CellToFloat(cell value)
@@ -149,43 +151,27 @@ static void OnClientHello(samp_cj::server::legacy::IncomingRPCParameters* parame
     const int playerId = samp_cj::server::legacy::GetPlayerIndex(s_rakServer, parameters->sender);
     if (playerId < 0) return;
 
-    s_capabilities.AcceptHello(
-        static_cast<samp_cj::server::PlayerId>(playerId),
-        parameters->input,
-        parameters->numberOfBitsOfData / 8);
+    s_capabilities.AcceptHello(static_cast<samp_cj::server::PlayerId>(playerId), parameters->input, parameters->numberOfBitsOfData / 8);
 }
 
 static bool EnsureRakServer()
 {
-    if (!s_rakServer && s_getRakServer)
-        s_rakServer = s_getRakServer();
+    if (!s_rakServer && s_getRakServer) s_rakServer = s_getRakServer();
 
     if (s_rakServer && !s_helloRegistered)
     {
-        samp_cj::server::legacy::RegisterIncomingRpc(
-            s_rakServer,
-            samp_cj::protocol::kRpcClientHello,
-            &OnClientHello);
+        samp_cj::server::legacy::RegisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcClientHello, &OnClientHello);
         s_helloRegistered = true;
     }
 
     return s_rakServer != nullptr;
 }
 
-static void SendRpcImpl(
-    int rpcId,
-    std::uint16_t targetPlayerId,
-    const std::uint8_t* data,
-    std::size_t size)
+static void SendRpcImpl(int rpcId, std::uint16_t targetPlayerId, const std::uint8_t* data, std::size_t size)
 {
     if (rpcId < 0 || rpcId > 255 || !EnsureRakServer()) return;
 
-    samp_cj::server::legacy::SendRpc(
-        s_rakServer,
-        static_cast<std::uint8_t>(rpcId),
-        targetPlayerId,
-        data,
-        size);
+    samp_cj::server::legacy::SendRpc(s_rakServer, static_cast<std::uint8_t>(rpcId), targetPlayerId, data, size);
 }
 
 // -----------------------------------------------------------------
@@ -217,10 +203,15 @@ static void DispatchBodyChanged(samp_cj::server::PlayerId playerId)
 {
     const auto* state = s_stateManager.Find(playerId);
     if (!state) return;
-    DispatchCallback("OnCJBodyChanged", {
-        static_cast<cell>(playerId),
-        FloatToCell(state->body.fat),
-        FloatToCell(state->body.muscle)});
+    DispatchCallback
+    (
+        "OnCJBodyChanged",
+        {
+            static_cast<cell>(playerId),
+            FloatToCell(state->body.fat),
+            FloatToCell(state->body.muscle)
+        }
+    );
 }
 
 static void SynchronizeAllPlayers()
@@ -229,7 +220,9 @@ static void SynchronizeAllPlayers()
     s_stateManager.ForEachPlayer([&](samp_cj::server::PlayerId playerId, const samp_cj::character::PlayerCJState&)
     {
         if (s_synchronizer.BuildSnapshot(playerId, snapshot))
+        {
             samp_cj::server::ServerBroadcaster::SendSnapshotToAll(playerId, snapshot);
+        }
     });
 }
 
@@ -296,10 +289,7 @@ static cell AMX_NATIVE_CALL Native_CJ_ClearComponent(AMX* amx, cell* params)
 // CJ_GetComponent(playerid, slot, texture[], textureSize, model[], modelSize)
 static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
 {
-    if (params[0] < 6 * sizeof(cell) || !s_amxGetAddr || params[2] < 0 ||
-        static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount ||
-        params[4] <= 0 || params[6] <= 0)
-        return 0;
+    if (params[0] < 6 * sizeof(cell) || !s_amxGetAddr || params[2] < 0 || static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount || params[4] <= 0 || params[6] <= 0) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     const auto slot = static_cast<samp_cj::character::ComponentSlot>(params[2]);
@@ -319,7 +309,9 @@ static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
         const auto& t = comp.textureName;
         const std::size_t len = std::min(t.size(), textureSize - 1);
         for (std::size_t i = 0; i < len; ++i)
+        {
             textureAddr[i] = static_cast<cell>(t[i]);
+        }
         textureAddr[len] = 0;
     }
 
@@ -331,7 +323,9 @@ static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
         const auto& m = comp.modelName;
         const std::size_t len = std::min(m.size(), modelSize - 1);
         for (std::size_t i = 0; i < len; ++i)
+        {
             modelAddr[i] = static_cast<cell>(m[i]);
+        }
         modelAddr[len] = 0;
     }
 
@@ -342,9 +336,7 @@ static cell AMX_NATIVE_CALL Native_CJ_GetComponent(AMX* amx, cell* params)
 static cell AMX_NATIVE_CALL Native_CJ_IsComponentEquipped(AMX* amx, cell* params)
 {
     (void)amx;
-    if (params[0] < 2 * sizeof(cell) || params[2] < 0 ||
-        static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount)
-        return 0;
+    if (params[0] < 2 * sizeof(cell) || params[2] < 0 || static_cast<std::size_t>(params[2]) >= samp_cj::character::kComponentCount) return 0;
 
     const auto playerId = static_cast<samp_cj::server::PlayerId>(params[1]);
     const auto slot = static_cast<samp_cj::character::ComponentSlot>(params[2]);
@@ -376,7 +368,9 @@ static cell AMX_NATIVE_CALL Native_CJ_ResetAppearance(AMX* amx, cell* params)
 
     BroadcastDelta(playerId);
     for (const auto slot : changedSlots)
+    {
         DispatchCallback("OnCJAppearanceChanged", {static_cast<cell>(playerId), static_cast<cell>(slot)});
+    }
     return 1;
 }
 
@@ -453,10 +447,14 @@ static cell AMX_NATIVE_CALL Native_CJ_GetBody(AMX* amx, cell* params)
     cell* muscleAddr = nullptr;
 
     if (s_amxGetAddr(amx, params[2], &fatAddr) == 0 && fatAddr)
+    {
         *fatAddr = FloatToCell(state->body.fat);
+    }
 
     if (s_amxGetAddr(amx, params[3], &muscleAddr) == 0 && muscleAddr)
+    {
         *muscleAddr = FloatToCell(state->body.muscle);
+    }
 
     return 1;
 }
@@ -544,7 +542,9 @@ static cell AMX_NATIVE_CALL Native_CJ_GetClientVersion(AMX* amx, cell* params)
 
     cell* outputs[3]{};
     for (int i = 0; i < 3; ++i)
+    {
         if (s_amxGetAddr(amx, params[2 + i], &outputs[i]) != 0 || !outputs[i]) return 0;
+    }
 
     *outputs[0] = capability->major;
     *outputs[1] = capability->minor;
@@ -665,10 +665,21 @@ extern "C"
         s_amxRegister = reinterpret_cast<amx_Register_t> (amxExports[AMX_EXPORTS_Register]);
 
         s_getRakServer = reinterpret_cast<get_rak_server_t>(ppData[PLUGIN_DATA_RAKSERVER]);
+
+        if (s_logprintf)
+        {
+            s_logprintf("[samp-cj] legacy plugin v%u.%u.%u (protocol %u)",
+                static_cast<unsigned>(samp_cj::protocol::kVersionMajor),
+                static_cast<unsigned>(samp_cj::protocol::kVersionMinor),
+                static_cast<unsigned>(samp_cj::protocol::kVersionPatch),
+                static_cast<unsigned>(samp_cj::protocol::kProtocolVersion));
+        }
         samp_cj::server::g_sendRpcFn = &SendRpcImpl;
 
         if (s_logprintf)
+        {
             s_logprintf("[samp-cj] Legacy plugin loaded.");
+        }
 
         return true;
     }
@@ -676,7 +687,9 @@ extern "C"
     EXPORT void PLUGIN_CALL Unload()
     {
         if (s_rakServer && s_helloRegistered)
+        {
             samp_cj::server::legacy::UnregisterIncomingRpc(s_rakServer, samp_cj::protocol::kRpcClientHello);
+        }
         s_helloRegistered = false;
         samp_cj::server::g_sendRpcFn = nullptr;
         s_loadedAmxs.clear();
@@ -684,7 +697,9 @@ extern "C"
         s_getRakServer = nullptr;
 
         if (s_logprintf)
+        {
             s_logprintf("[samp-cj] Legacy plugin unloaded.");
+        }
     }
 
     // Called for each AMX script that gets loaded (each GM / FS)
@@ -692,9 +707,13 @@ extern "C"
     {
         EnsureRakServer();
         if (s_amxRegister)
+        {
             s_amxRegister(amx, kNatives, -1);
+        }
         if (amx && std::find(s_loadedAmxs.begin(), s_loadedAmxs.end(), amx) == s_loadedAmxs.end())
+        {
             s_loadedAmxs.push_back(amx);
+        }
     }
 
     EXPORT void PLUGIN_CALL AmxUnload(AMX* amx)

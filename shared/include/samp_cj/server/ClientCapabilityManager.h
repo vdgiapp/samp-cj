@@ -9,7 +9,7 @@ namespace samp_cj::server
 {
     class ClientCapabilityManager
     {
-    public:
+        public:
         void Connect(PlayerId playerId)
         {
             m_clients[playerId] = protocol::ClientCapability{};
@@ -37,7 +37,7 @@ namespace samp_cj::server
             return it == m_clients.end() ? nullptr : &it->second;
         }
 
-    private:
+        private:
         std::unordered_map<PlayerId, protocol::ClientCapability> m_clients;
     };
 }

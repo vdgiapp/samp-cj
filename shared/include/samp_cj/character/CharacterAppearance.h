@@ -8,7 +8,6 @@
 
 namespace samp_cj::character
 {
-
     enum class ComponentSlot : std::uint8_t
     {
         Torso = 0,
